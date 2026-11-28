@@ -227,3 +227,29 @@ test('activity book: generator-shaped PDF, age-specific review, exact buyer atta
  const photo=f.calls.find(([p,o])=>p.endsWith('/images')&&o.method==='POST')[1].body;assert.equal(photo.get('rank'),'1');assert.deepEqual(Buffer.from(await photo.get('image').arrayBuffer()),front);
  assert.ok(f.calls.every(([p])=>!/printshrimp|shipping|inventory|orders/.test(p)));
 });
+
+test('exact existing activity-book recovery verifies saved files and images, activates only once, and reconciles without creating another listing',async()=>{
+ const {recoverExactBook}=await import('../lib/woodland-book-recovery.mjs');
+ async function failedBook(){
+  const f=await publicationFixture();await prepareDigitalProduct(f);
+  const key='uploads/'+id+'/state',a=await f.uploads.get(key);
+  const metadata={...a.metadata,kind:'activity-book'},plan={...a.plan,metadata};
+  await f.uploads.setJSON(key,{...a,sourceKind:'activity-book',metadata,plan,approvalHash:digest(plan)});
+  const approvalHash=await approve(f),originalApi=f.client.api;
+  f.client.api=async(p,o={})=>{if(p==='/listings/555/images'&&!o.method){const error=Error('Etsy request failed');error.etsyStatus=404;throw error;}return originalApi(p,o);};
+  await assert.rejects(publishDigitalProduct({...f,approvalHash}));
+  f.client.api=originalApi;
+  const failed=await f.uploads.get(key);assert.equal(failed.stage,'verifying_images');assert.equal(f.listing().state,'draft');
+  // Recreate legacy incident where image IDs were not checkpointed.
+  const {etsyImageIds,...legacy}=failed;await f.uploads.setJSON(key,{...legacy,phase:'needs_investigation',stage:'attaching_downloads'});await recordRevision(f.uploads,id);
+  return {...f,key,listingId:555,expected:a.sourceHash};
+ }
+ const f=await failedBook(),start=f.calls.length;
+ const result=await recoverExactBook(f);assert.equal(result.phase,'published');assert.equal(f.created(),1);assert.equal(f.listing().state,'active');assert.equal((await f.uploads.get(recordKey(id))).currentRevision,id);
+ const writes=f.calls.slice(start).filter(([,o])=>o.method&&o.method!=='GET');assert.equal(writes.length,1);assert.equal(writes[0][0],'/shops/456/listings/555');assert.equal(writes[0][1].body,'state=active');
+ const again=f.calls.length;await recoverExactBook(f);assert.ok(f.calls.slice(again).every(([,o])=>!o.method||o.method==='GET'));
+ const wrong=await failedBook(),wrongStart=wrong.calls.length;await assert.rejects(recoverExactBook({...wrong,expected:'0'.repeat(64)}),/approval_or_archive_mismatch/);assert.equal(wrong.calls.length,wrongStart);
+ const broken=await failedBook(),originalApi=broken.client.api;broken.client.api=async(p,o={})=>{const out=await originalApi(p,o);return p==='/listings/555/images'?{...out,results:out.results.map((v,i)=>i===0?{...v,alt_text:'Changed'}:v)}:out;};
+ const brokenStart=broken.calls.length;await assert.rejects(recoverExactBook(broken),/gallery_rank_or_alt_mismatch/);assert.equal(broken.listing().state,'draft');assert.ok(broken.calls.slice(brokenStart).every(([,o])=>!o.method||o.method==='GET'));
+ const lost=await failedBook();lost.files().pop();const lostStart=lost.calls.length;await assert.rejects(recoverExactBook(lost),/Digital file count mismatch/);assert.equal(lost.listing().state,'draft');assert.ok(lost.calls.slice(lostStart).every(([,o])=>!o.method||o.method==='GET'));
+});
