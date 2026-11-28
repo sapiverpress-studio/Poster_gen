@@ -1,3 +1,6 @@
+## 28 November 2026 — Digital image verification release checkpoint
+- PR #141 merged to the production-linked branch at ccaeaad9e7877aadf59392848ba07ba15da9a85f after verified GitHub run 46183618496, job 141098505683: 683/683 tests passed, zero failures. Preview ready. Original failed publication job rerun explicitly accepted by GitHub as attempt 2; result pending. Netlify production merge message inherited staging skip markers, so this owner-authorised release checkpoint intentionally triggers one production build of the tested tree (no executable changes). Actual live recovery and Pinterest receipt pending.
+
 ## 28 November 2026 — Digital image verification 404 and Woodland recovery (STAGED)
 - Owner requested fix, existing Woodland listing recovery and Pinterest handoff. Live worker run 46181296178 / job 141091221591 logged publish / Etsy images HTTP 404 / attaching_downloads at 19:29:54 UTC. Listing 4627729057 retained. Current ready Netlify deploy 6b09c3f2e2fc581acce481f9; release branch feature/canva-oauth-callback baseline 77b0f899ebfca3db6deeccd50418cc6c70a93a03.
 - Correct digital image GET to /listings/{listing_id}/images, documented by Etsy Open API reference; preserve shop-scoped upload POST. Checkpoint image IDs and stages for diagnostics. Test fixture now rejects the obsolete GET.
