@@ -233,7 +233,7 @@ test('exact existing activity-book recovery verifies saved files and images, act
  async function failedBook(){
   const f=await publicationFixture();await prepareDigitalProduct(f);
   const key='uploads/'+id+'/state',a=await f.uploads.get(key);
-  const metadata={...a.metadata,kind:'activity-book'},plan={...a.plan,metadata};
+  const metadata={...a.metadata,kind:'activity-book',taxonomyId:51,sectionTitle:'Hen & Bea Activity Books'},taxonomy=selectTaxonomy(metadata,taxonomies),plan={...a.plan,metadata,taxonomy,sectionTitle:metadata.sectionTitle,body:{...a.plan.body,taxonomy_id:taxonomy.id}};
   await f.uploads.setJSON(key,{...a,sourceKind:'activity-book',metadata,plan,approvalHash:digest(plan)});
   const approvalHash=await approve(f),originalApi=f.client.api;
   f.client.api=async(p,o={})=>{if(p==='/listings/555/images'&&!o.method){const error=Error('Etsy request failed');error.etsyStatus=404;throw error;}return originalApi(p,o);};
