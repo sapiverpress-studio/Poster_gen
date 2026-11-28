@@ -58,18 +58,19 @@ async function publicationFixture({update=false,failFiles=false}={}){
  if(update){listing={listing_id:listingId,shop_id:456,state:'active',listing_type:'download',title:'Old',description:'Old',price:money(3),tags:['old'],taxonomy_id:20,shop_section_id:44,who_made:'i_did',when_made:'2020_2026',has_variations:false};files=[{listing_file_id:90,listing_id:listingId,filename:'old.zip',size_bytes:999}];await uploads.setJSON(recordKey(id),{productId:id,type:'digital',etsyListingId:listingId,etsyUrl:'https://www.etsy.com/listing/555/old',phase:'published',currentRevision:'q'.repeat(32),pendingRevision:id,metadata:metadata(),files:[]});await uploads.setJSON('uploads/'+id+'/state',{...a,updateProductId:id});}
  const client={session:async()=>({shop_id:456,shop_name:'SapiverPrints'}),api:async(path,o={})=>{calls.push([path,o]);if(path==='/seller-taxonomy/nodes')return {results:taxonomies};if(path==='/shops/456/sections')return {results:sections};
   if(path==='/shops/456/listings'&&o.method==='POST'){created++;const b=Object.fromEntries(new URLSearchParams(o.body));listing={...b,listing_id:listingId,shop_id:456,state:'draft',url:'https://www.etsy.com/listing/555/green-leaves',listing_type:b.type,price:money(b.price),taxonomy_id:Number(b.taxonomy_id),shop_section_id:Number(b.shop_section_id),tags:b.tags.split(','),has_variations:false,is_personalizable:false};return listing;}
+  if(path==='/listings/555/images'&&(!o.method||o.method==='GET'))return {count:images.length,results:images};
   if(path.startsWith('/listings/555'))return {...listing,images};
   if(path==='/shops/456/listings/555'&&o.method==='PATCH'){const b=Object.fromEntries(new URLSearchParams(o.body));for(const [k,v]of Object.entries(b)){if(k==='price')listing.price=money(v);else if(k==='taxonomy_id'||k==='shop_section_id')listing[k]=Number(v);else if(k==='tags')listing.tags=v.split(',');else if(k==='type')listing.listing_type=v;else if(k==='image_ids')images=images.filter(i=>v.split(',').includes(String(i.listing_image_id)));else listing[k]=v;}return listing;}
   if(path==='/shops/456/listings/555/files'){if(o.method==='POST'){if(failFiles)throw Error('Ambiguous API upload');const blob=o.body.get('file'),f={listing_file_id:100+files.length,listing_id:listingId,filename:o.body.get('name'),size_bytes:blob.size};files.push(f);return f;}return {count:files.length,results:files};}
   if(path.startsWith('/shops/456/listings/555/files/')&&o.method==='DELETE'){files=files.filter(f=>f.listing_file_id!==Number(path.split('/').pop()));return null;}
-  if(path==='/shops/456/listings/555/images'){if(o.method!=='POST')return {results:images};const image={listing_image_id:200+images.length,listing_id:listingId,rank:images.length+1,alt_text:o.body.get('alt_text')};images.push(image);return image;}
+  if(path==='/shops/456/listings/555/images'){if(o.method!=='POST')throw Error('Obsolete shop-scoped image GET');const image={listing_image_id:200+images.length,listing_id:listingId,rank:images.length+1,alt_text:o.body.get('alt_text')};images.push(image);return image;}
   throw Error('Unexpected API endpoint: '+path);
  }};return {id,uploads,etsyStore,client,env,calls,source,created:()=>created,listing:()=>listing,files:()=>files};
 }
 async function approve(f){const a=await f.uploads.get('uploads/'+id+'/state');await f.uploads.setJSON('uploads/'+id+'/state',{...a,phase:'publishing',approvedAt:Date.now()});await f.uploads.setJSON('claims/'+id+'/publish',{approvalHash:a.approvalHash});return a.approvalHash;}
 test('digital prepare and Deploy produce one download listing, verified files/images/section and permanent record without PrintShrimp',async()=>{
  const f=await publicationFixture();await prepareDigitalProduct(f);assert.deepEqual(Buffer.from(await f.uploads.get('uploads/'+id+'/original.zip')),f.source.original);const hash=await approve(f);const result=await publishDigitalProduct({...f,approvalHash:hash});assert.equal(result.listingId,555);assert.equal(f.created(),1);assert.equal(f.files().length,2);const record=await f.uploads.get(recordKey(id));assert.equal(record.phase,'published');assert.equal(record.etsyListingId,555);assert.equal(record.supplierProductId,null);assert.equal(record.etsyUrl,'https://www.etsy.com/listing/555/green-leaves');const prepared=await f.uploads.get('uploads/'+id+'/state');const imageCalls=f.calls.filter(([path,o])=>path==='/shops/456/listings/555/images'&&o.method==='POST');assert.equal(imageCalls.length,prepared.plan.imageAltTexts.length);for(let i=0;i<imageCalls.length;i++)assert.equal(imageCalls[i][1].body.get('alt_text'),prepared.plan.imageAltTexts[i]);
- assert.ok(f.calls.some(([path,o])=>path==='/shops/456/listings/555/images'&&o.method!=='POST'),'Etsy image alt-text readback is required before publication');
+ assert.ok(f.calls.some(([path,o])=>path==='/listings/555/images'&&o.method!=='POST'),'Etsy image alt-text readback is required before publication');
  for(const [path,o]of f.calls){assert.doesNotMatch(path,/printshrimp|shipping|production-partners|inventory|orders/);if(o.method==='POST'&&path==='/shops/456/listings'){assert.doesNotMatch(o.body,/shipping_profile_id|readiness_state_id|return_policy_id/);assert.equal(new URLSearchParams(o.body).get('should_auto_renew'),'true');}}
  await assert.rejects(publishDigitalProduct({...f,approvalHash:hash}));assert.equal(f.created(),1);
 });
@@ -225,4 +226,30 @@ test('activity book: generator-shaped PDF, age-specific review, exact buyer atta
  const buyer=await inspectArchive(Buffer.from(await uploaded.arrayBuffer()));assert.deepEqual(buyer.files.map(e=>e.name),['Activity_Book_A4.pdf']);assert.deepEqual(buyer.files[0].data,pdf);
  const photo=f.calls.find(([p,o])=>p.endsWith('/images')&&o.method==='POST')[1].body;assert.equal(photo.get('rank'),'1');assert.deepEqual(Buffer.from(await photo.get('image').arrayBuffer()),front);
  assert.ok(f.calls.every(([p])=>!/printshrimp|shipping|inventory|orders/.test(p)));
+});
+
+test('exact existing activity-book recovery verifies saved files and images, activates only once, and reconciles without creating another listing',async()=>{
+ const {recoverExactBook}=await import('../lib/woodland-book-recovery.mjs');
+ async function failedBook(){
+  const f=await publicationFixture();await prepareDigitalProduct(f);
+  const key='uploads/'+id+'/state',a=await f.uploads.get(key);
+  const metadata={...a.metadata,kind:'activity-book',taxonomyId:51,sectionTitle:'Hen & Bea Activity Books'},taxonomy=selectTaxonomy(metadata,taxonomies),plan={...a.plan,metadata,taxonomy,sectionTitle:metadata.sectionTitle,body:{...a.plan.body,taxonomy_id:taxonomy.id}};
+  await f.uploads.setJSON(key,{...a,sourceKind:'activity-book',metadata,plan,approvalHash:digest(plan)});
+  const approvalHash=await approve(f),originalApi=f.client.api;
+  f.client.api=async(p,o={})=>{if(p==='/listings/555/images'&&!o.method){const error=Error('Etsy request failed');error.etsyStatus=404;throw error;}return originalApi(p,o);};
+  await assert.rejects(publishDigitalProduct({...f,approvalHash}));
+  f.client.api=originalApi;
+  const failed=await f.uploads.get(key);assert.equal(failed.stage,'verifying_images');assert.equal(f.listing().state,'draft');
+  // Recreate legacy incident where image IDs were not checkpointed.
+  const {etsyImageIds,...legacy}=failed;await f.uploads.setJSON(key,{...legacy,phase:'needs_investigation',stage:'attaching_downloads'});await recordRevision(f.uploads,id);
+  return {...f,key,listingId:555,expected:a.sourceHash};
+ }
+ const f=await failedBook(),start=f.calls.length;
+ const result=await recoverExactBook(f);assert.equal(result.phase,'published');assert.equal(f.created(),1);assert.equal(f.listing().state,'active');assert.equal((await f.uploads.get(recordKey(id))).currentRevision,id);
+ const writes=f.calls.slice(start).filter(([,o])=>o.method&&o.method!=='GET');assert.equal(writes.length,1);assert.equal(writes[0][0],'/shops/456/listings/555');assert.equal(writes[0][1].body,'state=active');
+ const again=f.calls.length;await recoverExactBook(f);assert.ok(f.calls.slice(again).every(([,o])=>!o.method||o.method==='GET'));
+ const wrong=await failedBook(),wrongStart=wrong.calls.length;await assert.rejects(recoverExactBook({...wrong,expected:'0'.repeat(64)}),/approval_or_archive_mismatch/);assert.equal(wrong.calls.length,wrongStart);
+ const broken=await failedBook(),originalApi=broken.client.api;broken.client.api=async(p,o={})=>{const out=await originalApi(p,o);return p==='/listings/555/images'?{...out,results:out.results.map((v,i)=>i===0?{...v,alt_text:'Changed'}:v)}:out;};
+ const brokenStart=broken.calls.length;await assert.rejects(recoverExactBook(broken),/gallery_rank_or_alt_mismatch/);assert.equal(broken.listing().state,'draft');assert.ok(broken.calls.slice(brokenStart).every(([,o])=>!o.method||o.method==='GET'));
+ const lost=await failedBook();lost.files().pop();const lostStart=lost.calls.length;await assert.rejects(recoverExactBook(lost),/Digital file count mismatch/);assert.equal(lost.listing().state,'draft');assert.ok(lost.calls.slice(lostStart).every(([,o])=>!o.method||o.method==='GET'));
 });
