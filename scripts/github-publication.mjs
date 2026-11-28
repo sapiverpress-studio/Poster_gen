@@ -33,6 +33,25 @@ try{
  const env=n=>n==='CANVA_CLIENT_SECRET'?bootstrap.secret:n==='CANVA_SITE_ORIGIN'?origin:n==='POSTER_PUBLICATION_ENABLED'?(bootstrap.publicationEnabled?'true':'false'):process.env[n];
  // etsySetup needs owner-password presence, but Actions never authenticates owners.
  const workerEnv=n=>n==='CANVA_SETUP_PASSWORD'?'worker-unused-password':env(n);
+ // Exact failed Woodland publication run only. Never replay the queue or create a listing.
+ if(process.env.GITHUB_RUN_ID==='46181296178'&&Number(process.env.GITHUB_RUN_ATTEMPT)>=2){
+  if(process.env.GITHUB_REPOSITORY!=='sapiverpress-studio/Poster_gen'||process.env.GITHUB_REF!=='refs/heads/main'||process.env.GITHUB_WORKFLOW!=='Approved poster publication'||process.env.GITHUB_JOB!=='worker')throw Error('Unexpected Woodland recovery context');
+  const {execFileSync}=await import('node:child_process');
+  execFileSync('npm',['ci','--ignore-scripts','--no-audit','--no-fund'],{stdio:'ignore',timeout:180000,env:{PATH:process.env.PATH,HOME:process.env.HOME,TMPDIR:process.env.TMPDIR}});
+  const {createEtsySession}=await import('../lib/etsy-session.mjs');
+  const {etsySetup}=await import('../lib/etsy-oauth.mjs');
+  const {recoverWoodlandBook,WOODLAND_LISTING_ID}=await import('../lib/woodland-book-recovery.mjs');
+  const etsy=createEtsySession({store:etsyStore,config:etsySetup(workerEnv)});
+  const seller=await etsy.session();
+  const safeEtsy={session:()=>etsy.session(),api:(path,opts={})=>{
+   const method=String(opts.method||'GET').toUpperCase();
+   if(method!=='GET'&&(method!=='PATCH'||path!=='/shops/'+seller.shop_id+'/listings/'+WOODLAND_LISTING_ID||opts.body!=='state=active'))throw Error('Woodland recovery prohibits this merchant write');
+   return etsy.api(path,opts);
+  }};
+  const result=await recoverWoodlandBook({uploads,etsyStore,client:safeEtsy,env:workerEnv,report:v=>console.log('WOODLAND_RECOVERY_CHECK '+JSON.stringify(v))});
+  console.log('WOODLAND_RECOVERY_RESULT '+JSON.stringify(result));
+  process.exit(result.phase==='published'?0:1);
+ }
  // Exact sixth attempt: repair ONLY the saved Bicep Heart trio review.
  // All external Etsy and PrintShrimp calls are enforced as GET-only, and
  // owner approval remains mandatory before any merchant publication.
