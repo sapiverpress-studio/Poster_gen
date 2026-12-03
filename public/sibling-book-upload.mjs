@@ -58,6 +58,7 @@ if(section){
   if(busy)return;busy=true;run.disabled=true;
   try{
    if(!csrf)throw Error('Owner session unavailable.');
+   if(!read()&&Number(section.dataset.remaining)<4)throw Error('Four monthly product slots are required before starting a new collection. Refresh the uploader to recheck the allowance.');
    const price=Number(document.getElementById('sibling-price').value);
    if(!Number.isFinite(price)||price<0.2||price>10000||Math.abs(price*100-Math.round(price*100))>0.000001)throw Error('Choose a valid bundle price in GBP.');
    status.textContent='Validating the three complete ZIPs locally…';
