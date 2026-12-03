@@ -1,0 +1,76 @@
+import {prepareSiblingSources} from './sibling-book-source.mjs';
+const section=document.getElementById('bulk-sibling-fields');
+if(section){
+ const input=document.getElementById('sibling-zips'),run=document.getElementById('sibling-prepare'),status=document.getElementById('sibling-status'),reviews=document.getElementById('sibling-reviews');
+ const csrf=document.querySelector('meta[name="poster-csrf"]')?.content,KEY='sapiver-sibling-batch-v1',idPattern=/^[A-Za-z0-9_-]{32}$/;
+ const pause=ms=>new Promise(r=>setTimeout(r,ms));let busy=false,lastCall=0;
+ function read(){const raw=sessionStorage.getItem(KEY);return raw?JSON.parse(raw):null;}
+ function save(state){sessionStorage.setItem(KEY,JSON.stringify(state));}
+ function render(state){reviews.replaceChildren();if(!state)return;for(const item of state.items){const p=document.createElement('p');p.append(document.createTextNode(item.label+' — '+(item.phase||'not started')+' '));if(idPattern.test(item.id||'')){const a=document.createElement('a');a.href='/poster/upload?id='+encodeURIComponent(item.id);a.textContent='Open saved review';p.append(a);}reviews.append(p);}}
+ async function api(path,{method='GET',body,headers={}}={}){
+  const delay=1750-(Date.now()-lastCall);if(delay>0)await pause(delay);lastCall=Date.now();
+  let res;try{res=await fetch(path,{method,body,credentials:'same-origin',headers:{'X-Poster-CSRF':csrf,...headers}});}catch{throw Error('Connection interrupted. Resume the saved batch; do not create another upload.');}
+  if(res.status===429)throw Error('Upload rate limit reached. Resume this saved batch when the limit resets.');
+  if(res.status===401||res.redirected)throw Error('Owner session expired. Sign in again and resume the same files.');
+  let data;try{data=await res.json();}catch{throw Error('Unexpected server response. Check the saved review before retrying.');}
+  if(!res.ok)throw Error(data.error||'Product service rejected the request.');return data;
+ }
+ async function sha(blob){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))].map(x=>x.toString(16).padStart(2,'0')).join('');}
+ async function refresh(item,state){const r=await api('/poster/uploads/'+item.id);item.phase=r.phase;save(state);render(state);return r;}
+ const accepted=['ready_for_approval','publishing','published'];
+ async function process(src,state,n,price){
+  const item=state.items[n];
+  if(item.creating&&!item.id)throw Error('A previous create request has no receipt. Inspect Products before attempting a new batch. No automatic duplicate create is permitted.');
+  if(!item.id){
+   item.creating=true;save(state);
+   const receipt=await api('/poster/uploads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({filename:src.filename,bytes:src.blob.size,type:'digital',previewCount:0,metadata:{kind:src.kind,price:src.kind==='activity-book-bundle'?price:1.99,name:state.title.slice(0,100),subject:src.label,useEmbeddedText:true}})});
+   if(!idPattern.test(receipt.id||'')||!Number.isSafeInteger(receipt.chunkBytes)||receipt.chunkBytes<1||receipt.chunkBytes>2_000_000)throw Error('Server did not confirm upload ID. Inspect Products before retrying.');
+   Object.assign(item,{id:receipt.id,chunkBytes:receipt.chunkBytes,creating:false,phase:receipt.phase,next:0});save(state);render(state);
+  }
+  const r=await refresh(item,state);
+  if(accepted.includes(r.phase))return;
+  if(r.phase==='uploading'){
+   const count=Math.ceil(src.blob.size/item.chunkBytes);
+   for(let i=item.next||0;i<count;i++){
+    status.textContent='Uploading '+(n+1)+' of 4: '+item.label+' — '+Math.round(i/count*100)+'%';
+    const bytes=await src.blob.slice(i*item.chunkBytes,(i+1)*item.chunkBytes).arrayBuffer();
+    await api('/poster/uploads/'+item.id+'/chunks/'+i,{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:bytes});
+    item.next=i+1;save(state);
+   }
+   const done=await api('/poster/uploads/'+item.id+'/finish',{method:'POST'});item.phase=done.phase;save(state);render(state);
+  }else if(r.phase!=='preparing')throw Error(item.label+' is '+r.phase+'. Open its saved review; no replacement was created.');
+  // Wait for the exact current review. A failed bundle prevents new age uploads.
+  for(let i=0;i<120;i++){
+   status.textContent='Preparing '+(n+1)+' of 4: '+item.label+' — saved; no listing published.';
+   const current=await refresh(item,state);if(accepted.includes(current.phase))return;
+   if(current.phase!=='preparing')throw Error(item.label+' preparation requires attention. Open its saved review.');
+   await pause(5000);
+  }
+  throw Error('Preparation is still running. Resume this saved batch to continue.');
+ }
+ try{render(read());}catch{status.textContent='Saved batch state cannot be read. Inspect Products before starting.';}
+ document.getElementById('sibling-new-batch')?.addEventListener('click',()=>{
+  if(busy)return;
+  try{const prior=read();if(prior&&prior.items.some(x=>!accepted.includes(x.phase)))throw Error('An unfinished batch is saved. Resume it or inspect Products first.');
+  sessionStorage.removeItem(KEY);render(null);input.value='';status.textContent='Ready for a new themed collection.';}catch(e){status.textContent=e.message;}
+ });
+ run.addEventListener('click',async()=>{
+  if(busy)return;busy=true;run.disabled=true;
+  try{
+   if(!csrf)throw Error('Owner session unavailable.');
+   if(!read()&&Number(section.dataset.remaining)<4)throw Error('Four monthly product slots are required before starting a new collection. Refresh the uploader to recheck the allowance.');
+   const price=Number(document.getElementById('sibling-price').value);
+   if(!Number.isFinite(price)||price<0.2||price>10000||Math.abs(price*100-Math.round(price*100))>0.000001)throw Error('Choose a valid bundle price in GBP.');
+   status.textContent='Validating the three complete ZIPs locally…';
+   const batch=await prepareSiblingSources([...input.files]);
+   const hashes=[];for(const item of batch.items)hashes.push(await sha(item.blob));
+   const signature=JSON.stringify([hashes,price]);let state=read();
+   if(state&&state.signature!==signature)throw Error('A different saved batch exists. Use its original ZIPs and price, or choose New collection after it is prepared.');
+   if(!state){state={signature,title:batch.title,items:batch.items.map(x=>({label:x.label,phase:'not started'}))};save(state);}
+   render(state);
+   for(let n=0;n<batch.items.length;n++)await process(batch.items[n],state,n,price);
+   status.textContent='All four reviews prepared. Open each review to approve the exact listing details. The three individual books retain their Activity House approval option; the bundle is printable-only.';
+  }catch(e){status.textContent=e.message;try{render(read());}catch{}}
+  finally{busy=false;run.disabled=false;}
+ });
+}

@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {PDFDocument} from 'pdf-lib';
+import {prepareSiblingSources,crc32,writeStoredZip} from '../public/sibling-book-source.mjs';
+import {inspectSiblingBundle,packSiblingDownloads,validateSiblingEntries} from '../lib/sibling-book-bundle.mjs';
+import {inspectArchive,zipFiles} from '../lib/digital-archive.mjs';
+import {productMetadata,selectTaxonomy,digitalListingText,digest} from '../lib/product-metadata.mjs';
+import {companionRequested} from '../lib/companion-request.mjs';
+const ages=['4-5','5-6','6-7'],areas=['bsl','music','hand','math','spell','maze','color'];
+const plan=age=>({title:'Hen & Bea Winter Biscuit Bake',seed:'same-batch',age,pages:Array.from({length:35},(_,i)=>({page:i+1,area:areas[i%areas.length],title:'Activity'})),endMatter:[36,37,38,39,40]});
+async function fixture(age,p=plan(age)){
+ const doc=await PDFDocument.create();for(let i=0;i<41;i++)doc.addPage([595.276,841.89]);
+ const pdf=Buffer.from(await doc.save()),zip=await zipFiles([{name:'BOOK_PLAN.json',data:Buffer.from(JSON.stringify(p))},{name:'Etsy/Activity_Book_A4.pdf',data:pdf},{name:'KDP/private.pdf',data:Buffer.from('private')},{name:'Interactive/index.html',data:Buffer.from('<html>private</html>')}]);
+ return {file:new Blob([zip]),zip,pdf,age};
+}
+test('one browser batch, four exact sources, only three manifests and printable PDFs in bundle',async()=>{
+ const fixtures=await Promise.all(ages.map(a=>fixture(a))),batch=await prepareSiblingSources(fixtures.map(f=>f.file).reverse());
+ assert.equal(batch.items.length,4);assert.deepEqual(batch.items.map(i=>i.kind),['activity-book-bundle','activity-book','activity-book','activity-book']);
+ for(let i=0;i<3;i++)assert.deepEqual(Buffer.from(await batch.items[i+1].blob.arrayBuffer()),fixtures[i].zip);
+ const outer=Buffer.from(await batch.items[0].blob.arrayBuffer()),source=await inspectArchive(outer);
+ assert.equal(source.files.length,6);assert.equal(validateSiblingEntries(source.files).length,3);
+ assert.ok(source.files.every(f=>/^Ages_\d-\d\/(?:BOOK_PLAN\.json|Activity_Book_A4\.pdf)$/.test(f.name)));
+ const bundle=await inspectSiblingBundle(outer);
+ assert.equal(bundle.editions.length,3);assert.equal(bundle.details.tags.length,13);assert.ok(bundle.details.tags.every(t=>t.length<=20));assert.ok(bundle.details.description.includes('120 numbered interior pages'));
+ const all=[];for(const f of bundle.delivery.files){assert.ok(f.bytes<=20_000_000);all.push(...(await inspectArchive(f.data)).files);}
+ assert.ok(bundle.delivery.files.length<=5);assert.equal(all.filter(f=>f.format==='pdf').length,3);assert.equal(all.filter(f=>f.format==='pdf').reduce((s,f)=>s+f.pages,0),123);
+ for(const f of fixtures)assert.deepEqual(all.find(x=>x.name==='Ages_'+f.age+'_Activity_Book_A4.pdf').data,f.pdf);
+ const changed=await inspectSiblingBundle(outer,{instructions:'Corrected printing instructions',licence:'Corrected personal licence'});
+ const readme=changed.delivery.contents.find(f=>f.name==='READ_ME_FIRST.txt');assert.ok(readme.data.toString().includes('Corrected personal licence'));
+ await assert.rejects(()=>prepareSiblingSources([fixtures[0].file,fixtures[0].file,fixtures[2].file]),/consecutive/);
+ const other=await fixture('6-7',{...plan('6-7'),seed:'wrong'});
+ await assert.rejects(()=>prepareSiblingSources([fixtures[0].file,fixtures[1].file,other.file]),/generation seed/);
+ const wrong=source.files.map(f=>f.name.startsWith('Ages_6-7/')&&f.format==='json'?{...f,data:Buffer.from(JSON.stringify({...plan('6-7'),title:'Other'}))}:f);
+ assert.throws(()=>validateSiblingEntries(wrong),/title/);
+ assert.throws(()=>validateSiblingEntries([...source.files,{name:'KDP/private.pdf',format:'pdf'}]),/consecutive/);
+});
+test('bounded exact-size grouping: six source files fit five lossless downloads',async()=>{
+ const files=[18,18,18,8,9,10].map((n,i)=>({name:'file-'+i+'.txt',data:randomBytes(n*1000)}));
+ const result=await packSiblingDownloads(files,{max:20000,count:5});
+ assert.equal(result.files.length,5);assert.ok(result.files.every(f=>f.bytes<=20000));
+ await assert.rejects(()=>packSiblingDownloads(files,{max:20000,count:4}),/five Etsy downloads/);
+ await assert.rejects(()=>packSiblingDownloads(files,{max:1000,count:5}),/exceeds/);
+});
+test('bundle uses learning category and no separate companion website',()=>{
+ const m=productMetadata({kind:'activity-book-bundle',price:3.99,useEmbeddedText:true},'Sibling.zip','digital');
+ assert.equal(m.price,3.99);assert.equal(m.sectionTitle,'Hen & Bea Activity Books');
+ const t=selectTaxonomy(m,[{id:50,name:'Toys & Games',children:[{id:51,name:'Learning & School',children:[]}]}]);assert.equal(t.id,51);
+ const text=digitalListingText(m,[{name:'book.pdf',format:'pdf',bytes:123}]);assert.ok(text.description.includes('Three complete 40-page interior books'));
+ assert.equal(companionRequested({type:'digital',sourceKind:'activity-book-bundle',metadata:m},new URLSearchParams({publicCompanionApproved:'yes'})),false);
+ assert.equal(productMetadata({kind:'activity-book',price:3.99,useEmbeddedText:true},'Single.zip','digital').price,1.99);
+});
