@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {PDFDocument} from 'pdf-lib';
-import {prepareSiblingSources,crc32,writeStoredZip} from '../public/sibling-book-source.mjs';
+import {prepareSiblingSources,siblingBatchMode,siblingSlotCount,crc32,writeStoredZip} from '../public/sibling-book-source.mjs';
 import {inspectSiblingBundle,packSiblingDownloads,validateSiblingEntries} from '../lib/sibling-book-bundle.mjs';
 import {inspectArchive,zipFiles} from '../lib/digital-archive.mjs';
 import {productMetadata,selectTaxonomy,digitalListingText,digest} from '../lib/product-metadata.mjs';
@@ -19,10 +19,13 @@ test('one browser batch, four exact sources, only three manifests and printable 
  assert.equal(batch.items.length,4);assert.deepEqual(batch.items.map(i=>i.kind),['activity-book-bundle','activity-book','activity-book','activity-book']);
  for(let i=0;i<3;i++)assert.deepEqual(Buffer.from(await batch.items[i+1].blob.arrayBuffer()),fixtures[i].zip);
  const outer=Buffer.from(await batch.items[0].blob.arrayBuffer()),source=await inspectArchive(outer);
+ const single=await prepareSiblingSources(fixtures.map(f=>f.file),{mode:'bundle'});
+ assert.equal(single.items.length,1);assert.equal(single.items[0].kind,'activity-book-bundle');assert.equal(single.items[0].filename,batch.items[0].filename);assert.deepEqual(Buffer.from(await single.items[0].blob.arrayBuffer()),outer);
+ await assert.rejects(()=>prepareSiblingSources(fixtures.map(f=>f.file),{mode:'unknown'}),/Invalid sibling upload mode/);
  assert.equal(source.files.length,6);assert.equal(validateSiblingEntries(source.files).length,3);
  assert.ok(source.files.every(f=>/^Ages_\d-\d\/(?:BOOK_PLAN\.json|Activity_Book_A4\.pdf)$/.test(f.name)));
  const bundle=await inspectSiblingBundle(outer);
- assert.equal(bundle.editions.length,3);assert.equal(bundle.details.tags.length,13);assert.ok(bundle.details.tags.every(t=>t.length<=20));assert.ok(bundle.details.description.includes('120 numbered interior pages'));
+ assert.equal(bundle.editions.length,3);assert.ok(bundle.details.etsyTitle.startsWith('Progressive Learning Activity Pack — Ages 4–7'));assert.ok(bundle.details.description.includes('move on to harder activities'));assert.ok(bundle.details.tags.includes('progressive learning'));assert.equal(bundle.details.tags.length,13);assert.ok(bundle.details.tags.every(t=>t.length<=20));assert.ok(bundle.details.description.includes('120 numbered interior pages'));
  const all=[];for(const f of bundle.delivery.files){assert.ok(f.bytes<=20_000_000);all.push(...(await inspectArchive(f.data)).files);}
  assert.ok(bundle.delivery.files.length<=5);assert.equal(all.filter(f=>f.format==='pdf').length,3);assert.equal(all.filter(f=>f.format==='pdf').reduce((s,f)=>s+f.pages,0),123);
  for(const f of fixtures)assert.deepEqual(all.find(x=>x.name==='Ages_'+f.age+'_Activity_Book_A4.pdf').data,f.pdf);
@@ -49,4 +52,13 @@ test('bundle uses learning category and no separate companion website',()=>{
  const text=digitalListingText(m,[{name:'book.pdf',format:'pdf',bytes:123}]);assert.ok(text.description.includes('Three complete 40-page interior books'));
  assert.equal(companionRequested({type:'digital',sourceKind:'activity-book-bundle',metadata:m},new URLSearchParams({publicCompanionApproved:'yes'})),false);
  assert.equal(productMetadata({kind:'activity-book',price:3.99,useEmbeddedText:true},'Single.zip','digital').price,1.99);
+});
+
+test('new bundle-only mode uses one slot; existing four-item batches retain their original mode',()=>{
+ assert.equal(siblingBatchMode(null),'bundle');assert.equal(siblingSlotCount('bundle'),1);assert.equal(siblingSlotCount('trio'),4);
+ assert.equal(siblingBatchMode({items:[{}]}),'bundle');assert.equal(siblingBatchMode({items:[{},{},{},{}]}),'trio');
+ assert.equal(siblingBatchMode({mode:'trio',items:[{},{},{},{}]}),'trio');
+ assert.throws(()=>siblingBatchMode({mode:'bundle',items:[{},{},{},{}]}),/invalid/);
+ assert.throws(()=>siblingBatchMode({items:[]}),/invalid/);
+ assert.throws(()=>siblingSlotCount('unexpected'),/Invalid/);
 });
