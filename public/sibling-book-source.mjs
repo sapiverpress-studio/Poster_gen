@@ -57,12 +57,20 @@ export function writeStoredZip(entries){
  if(offset+centralSize+22>MAX)throw Error('Combined printable source exceeds 100 MB. Regenerate smaller Etsy PDF parts; no uploads started.');
  return new Blob([...local,...central,end.data],{type:'application/zip'});
 }
-export async function prepareSiblingSources(files){
+export function siblingBatchMode(state){
+ if(!state)return 'bundle';
+ const mode=state.items?.length===1?'bundle':state.items?.length===4?'trio':null;
+ if(!mode||(state.mode&&state.mode!==mode))throw Error('Saved batch mode is invalid. Inspect Products before starting.');
+ return mode;
+}
+export function siblingSlotCount(mode){if(!['bundle','trio'].includes(mode))throw Error('Invalid sibling upload mode');return mode==='bundle'?1:4;}
+export async function prepareSiblingSources(files,{mode='trio'}={}){
+ siblingSlotCount(mode);
  if(files.length!==3)throw Error('Choose exactly three complete book ZIPs.');
  const books=[];for(const file of files)books.push(await readBookSource(file));
  books.sort((a,b)=>a.age.localeCompare(b.age));
  if(!AGE_SETS.includes(books.map(b=>b.age).join(','))||new Set(books.map(b=>b.plan.title)).size!==1||new Set(books.map(b=>b.plan.seed)).size!==1)throw Error('Choose three consecutive age editions from the same title and generation seed.');
  const title=books[0].plan.title,stem=(title.normalize('NFKD').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'Hen-Bea')+'-'+books[0].plan.seed.replace(/[^a-z0-9]/gi,'').slice(0,20);
  const bundle=writeStoredZip(books.flatMap(b=>b.entries));
- return {title,books,items:[{label:'Sibling bundle',kind:'activity-book-bundle',blob:bundle,filename:stem+'-Sibling-Bundle.zip'},...books.map(b=>({label:'Ages '+b.age,kind:'activity-book',blob:b.file,filename:stem+'-Ages-'+b.age+'.zip'}))]};
+ return {title,books,items:[{label:'Sibling bundle',kind:'activity-book-bundle',blob:bundle,filename:stem+'-Sibling-Bundle.zip'},...(mode==='trio'?books.map(b=>({label:'Ages '+b.age,kind:'activity-book',blob:b.file,filename:stem+'-Ages-'+b.age+'.zip'})):[])]};
 }
