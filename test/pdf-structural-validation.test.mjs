@@ -11,7 +11,8 @@ test('valid image-heavy printable PDF containing /JS binary bytes is accepted un
  const marker=Buffer.alloc(4);marker.writeUInt16BE(0xfffe,0);marker.writeUInt16BE(payload.length+2,2);
  const jpeg=Buffer.concat([original.subarray(0,2),marker,payload,original.subarray(2)]);
  await sharp(jpeg).raw().toBuffer();
- const doc=await PDFDocument.create();const image=await doc.embedJpg(jpeg);
+ // pdf-lib's JPEG reader requires an independent zero-offset ArrayBuffer.
+ const doc=await PDFDocument.create();const image=await doc.embedJpg(Uint8Array.from(jpeg));
  for(let i=0;i<41;i++)doc.addPage([595.276,841.89]).drawImage(image,{x:0,y:0,width:595.276,height:841.89});
  const pdf=Buffer.from(await doc.save({useObjectStreams:false}));
  assert.match(pdf.toString('latin1'),/\/(JS|Launch|OpenAction)\b/);
