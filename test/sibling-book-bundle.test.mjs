@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import {PDFDocument} from 'pdf-lib';
 import {prepareSiblingSources,siblingBatchMode,siblingSlotCount,crc32,writeStoredZip} from '../public/sibling-book-source.mjs';
 import {inspectSiblingBundle,packSiblingDownloads,validateSiblingEntries} from '../lib/sibling-book-bundle.mjs';
@@ -61,4 +62,20 @@ test('new bundle-only mode uses one slot; existing four-item batches retain thei
  assert.throws(()=>siblingBatchMode({mode:'bundle',items:[{},{},{},{}]}),/invalid/);
  assert.throws(()=>siblingBatchMode({items:[]}),/invalid/);
  assert.throws(()=>siblingSlotCount('unexpected'),/Invalid/);
+});
+
+test('actual upload controller prepares one or four reviews and blocks insufficient slots',async()=>{
+ const controller=readFileSync(new URL('../public/sibling-book-upload.mjs',import.meta.url),'utf8').replace(/^import .*;\n/,'');
+ for(const scenario of [{mode:'bundle',slots:1,expected:1},{mode:'trio',slots:4,expected:4},{mode:'trio',slots:1,expected:0},{mode:'bundle',slots:0,expected:0}]){
+  const els={},storage=new Map(),posts=[];
+  function el(id){return els[id]??={checked:id==='sibling-bundle-only',disabled:false,dataset:{remaining:String(scenario.slots)},files:[1,2,3],textContent:'',handlers:{},addEventListener(k,v){this.handlers[k]=v},replaceChildren(){},append(){}};}
+  const doc={getElementById:el,querySelector:()=>({content:'csrf'}),createElement:()=>el('dummy'),createTextNode:s=>s};
+  const prepare=async(files,{mode})=>({title:'Test',items:Array.from({length:siblingSlotCount(mode)},(_,i)=>({label:i?'Age '+i:'Bundle',kind:i?'activity-book':'activity-book-bundle',filename:'file'+i+'.zip',blob:{size:1,arrayBuffer:async()=>new Uint8Array([i]).buffer}}))});
+  const fetch=async(path,opt)=>{let data;if(opt.method==='POST'){posts.push(JSON.parse(opt.body));data={id:String(posts.length).padStart(32,'0'),chunkBytes:1,phase:'ready_for_approval'};}else data={phase:'ready_for_approval'};return {ok:true,status:200,json:async()=>data};};
+  new Function('document','sessionStorage','prepareSiblingSources','siblingBatchMode','siblingSlotCount','crypto','fetch','setTimeout',controller)(doc,{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},prepare,siblingBatchMode,siblingSlotCount,{subtle:{digest:async()=>new Uint8Array([1]).buffer}},fetch,fn=>fn());
+  el('sibling-price').value='3.99';el('sibling-bundle-only').checked=scenario.mode==='bundle';el('sibling-bundle-only').handlers.change();
+  await el('sibling-prepare').handlers.click();
+  assert.equal(posts.length,scenario.expected,el('sibling-status').textContent);
+  if(scenario.expected){assert.equal(el('sibling-bundle-only').disabled,true);assert.equal(posts[0].metadata.kind,'activity-book-bundle');assert.equal(posts[0].metadata.price,3.99);await el('sibling-prepare').handlers.click();assert.equal(posts.length,scenario.expected,'Resuming must not create duplicate reviews');}
+ }
 });
