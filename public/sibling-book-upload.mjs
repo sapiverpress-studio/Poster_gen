@@ -1,12 +1,20 @@
-import {prepareSiblingSources} from './sibling-book-source.mjs';
+import {prepareSiblingSources,siblingBatchMode,siblingSlotCount} from './sibling-book-source.mjs';
 const section=document.getElementById('bulk-sibling-fields');
 if(section){
  const input=document.getElementById('sibling-zips'),run=document.getElementById('sibling-prepare'),status=document.getElementById('sibling-status'),reviews=document.getElementById('sibling-reviews');
+ const bundleOnly=document.getElementById('sibling-bundle-only'),summary=document.getElementById('sibling-mode-summary');
  const csrf=document.querySelector('meta[name="poster-csrf"]')?.content,KEY='sapiver-sibling-batch-v1',idPattern=/^[A-Za-z0-9_-]{32}$/;
  const pause=ms=>new Promise(r=>setTimeout(r,ms));let busy=false,lastCall=0;
  function read(){const raw=sessionStorage.getItem(KEY);return raw?JSON.parse(raw):null;}
  function save(state){sessionStorage.setItem(KEY,JSON.stringify(state));}
- function render(state){reviews.replaceChildren();if(!state)return;for(const item of state.items){const p=document.createElement('p');p.append(document.createTextNode(item.label+' — '+(item.phase||'not started')+' '));if(idPattern.test(item.id||'')){const a=document.createElement('a');a.href='/poster/upload?id='+encodeURIComponent(item.id);a.textContent='Open saved review';p.append(a);}reviews.append(p);}}
+ function syncMode(saved){
+  if(saved)bundleOnly.checked=siblingBatchMode(saved)==='bundle';
+  bundleOnly.disabled=busy||!!saved;
+  summary.textContent=bundleOnly.checked?'One progressive learning bundle. Uses one monthly product slot. No individual listings or automatic Activity House websites.':'One bundle and three individual editions (£1.99 each). Uses four monthly product slots. Individual reviews retain their Activity House option.';
+  run.textContent=bundleOnly.checked?'Check and prepare / resume bundle':'Check and prepare / resume all four';
+ }
+ bundleOnly.addEventListener('change',()=>syncMode(read()));
+ function render(state){syncMode(state);reviews.replaceChildren();if(!state)return;for(const item of state.items){const p=document.createElement('p');p.append(document.createTextNode(item.label+' — '+(item.phase||'not started')+' '));if(idPattern.test(item.id||'')){const a=document.createElement('a');a.href='/poster/upload?id='+encodeURIComponent(item.id);a.textContent='Open saved review';p.append(a);}reviews.append(p);}}
  async function api(path,{method='GET',body,headers={}}={}){
   const delay=1750-(Date.now()-lastCall);if(delay>0)await pause(delay);lastCall=Date.now();
   let res;try{res=await fetch(path,{method,body,credentials:'same-origin',headers:{'X-Poster-CSRF':csrf,...headers}});}catch{throw Error('Connection interrupted. Resume the saved batch; do not create another upload.');}
@@ -32,7 +40,7 @@ if(section){
   if(r.phase==='uploading'){
    const count=Math.ceil(src.blob.size/item.chunkBytes);
    for(let i=item.next||0;i<count;i++){
-    status.textContent='Uploading '+(n+1)+' of 4: '+item.label+' — '+Math.round(i/count*100)+'%';
+    status.textContent='Uploading '+(n+1)+' of '+state.items.length+': '+item.label+' — '+Math.round(i/count*100)+'%';
     const bytes=await src.blob.slice(i*item.chunkBytes,(i+1)*item.chunkBytes).arrayBuffer();
     await api('/poster/uploads/'+item.id+'/chunks/'+i,{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:bytes});
     item.next=i+1;save(state);
@@ -41,7 +49,7 @@ if(section){
   }else if(r.phase!=='preparing')throw Error(item.label+' is '+r.phase+'. Open its saved review; no replacement was created.');
   // Wait for the exact current review. A failed bundle prevents new age uploads.
   for(let i=0;i<120;i++){
-   status.textContent='Preparing '+(n+1)+' of 4: '+item.label+' — saved; no listing published.';
+   status.textContent='Preparing '+(n+1)+' of '+state.items.length+': '+item.label+' — saved; no listing published.';
    const current=await refresh(item,state);if(accepted.includes(current.phase))return;
    if(current.phase!=='preparing')throw Error(item.label+' preparation requires attention. Open its saved review.');
    await pause(5000);
@@ -52,25 +60,26 @@ if(section){
  document.getElementById('sibling-new-batch')?.addEventListener('click',()=>{
   if(busy)return;
   try{const prior=read();if(prior&&prior.items.some(x=>!accepted.includes(x.phase)))throw Error('An unfinished batch is saved. Resume it or inspect Products first.');
-  sessionStorage.removeItem(KEY);render(null);input.value='';status.textContent='Ready for a new themed collection.';}catch(e){status.textContent=e.message;}
+  sessionStorage.removeItem(KEY);bundleOnly.checked=true;render(null);input.value='';status.textContent='Ready for a new themed collection.';}catch(e){status.textContent=e.message;}
  });
  run.addEventListener('click',async()=>{
-  if(busy)return;busy=true;run.disabled=true;
+  if(busy)return;busy=true;run.disabled=true;bundleOnly.disabled=true;
   try{
    if(!csrf)throw Error('Owner session unavailable.');
-   if(!read()&&Number(section.dataset.remaining)<4)throw Error('Four monthly product slots are required before starting a new collection. Refresh the uploader to recheck the allowance.');
+   const saved=read(),mode=saved?siblingBatchMode(saved):bundleOnly.checked?'bundle':'trio',slots=siblingSlotCount(mode);
+   if(!saved&&Number(section.dataset.remaining)<slots)throw Error(slots+' monthly product slot(s) required. Refresh the uploader to recheck the allowance.');
    const price=Number(document.getElementById('sibling-price').value);
    if(!Number.isFinite(price)||price<0.2||price>10000||Math.abs(price*100-Math.round(price*100))>0.000001)throw Error('Choose a valid bundle price in GBP.');
    status.textContent='Validating the three complete ZIPs locally…';
-   const batch=await prepareSiblingSources([...input.files]);
+   const batch=await prepareSiblingSources([...input.files],{mode});
    const hashes=[];for(const item of batch.items)hashes.push(await sha(item.blob));
    const signature=JSON.stringify([hashes,price]);let state=read();
    if(state&&state.signature!==signature)throw Error('A different saved batch exists. Use its original ZIPs and price, or choose New collection after it is prepared.');
-   if(!state){state={signature,title:batch.title,items:batch.items.map(x=>({label:x.label,phase:'not started'}))};save(state);}
+   if(!state){state={signature,mode,title:batch.title,items:batch.items.map(x=>({label:x.label,phase:'not started'}))};save(state);}
    render(state);
    for(let n=0;n<batch.items.length;n++)await process(batch.items[n],state,n,price);
-   status.textContent='All four reviews prepared. Open each review to approve the exact listing details. The three individual books retain their Activity House approval option; the bundle is printable-only.';
+   status.textContent=mode==='bundle'?'Bundle review prepared. Open the saved review to approve the one printable-only listing.':'All four reviews prepared. Open each review to approve the exact listing details. The three individual books retain their Activity House approval option; the bundle is printable-only.';
   }catch(e){status.textContent=e.message;try{render(read());}catch{}}
-  finally{busy=false;run.disabled=false;}
+  finally{busy=false;run.disabled=false;try{syncMode(read());}catch{bundleOnly.disabled=true;}}
  });
 }
