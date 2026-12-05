@@ -1,5 +1,5 @@
 ## CURRENT PROJECT SNAPSHOT — 5 December 2026: Short Hen & Bea Etsy titles STAGED
-- Owner-requested format: "Title of book - Print Ready Pack", fewer than 15 words. Shared generator implemented for single books and three-age bundles on fix/hen-bea-short-etsy-titles-20261205; syntax and extracted synchronous metadata checks passed. Full GitHub Node 24 checks PENDING; NOT DEPLOYED.
+- Owner-requested format: "Title of book - Print Ready Pack", fewer than 15 words. Shared generator implemented for single books and three-age bundles on fix/hen-bea-short-etsy-titles-20261205; syntax and extracted synchronous metadata checks passed. GitHub Node 24 run 47568599127 passed all 693 tests with zero failures, including native single-book and bundle PDF/ZIP coverage; NOT DEPLOYED.
 - Actual production source independently verified at a494432540a3cc7073dd98cc9a45c6f168e92d02, READY Netlify deploy 6b12969c4c2ce5678d6eecab. Earlier snapshots below are historical. Production release requires separate owner approval under AGENTS.md; development commit and PR use the Netlify skip marker.
 
 ---
@@ -2082,3 +2082,12 @@ No Etsy listing or PrintShrimp order was created. Production deploy settings lef
 - Deploy / credit impact: No production branch write or deploy requested. Read-only connector exposes current deploy but not branch-build settings. Development commit and PR title both include [skip netlify], verified against Netlify's documented branch/preview skip controls. A new branch will point directly at the skip-marked change commit, avoiding an unmarked baseline branch event. No build configuration, access, merchant records or automations changed; no executor/computer-use session launched.
 - Risks / decisions: Very long book titles are shortened only in generated Etsy titles at a word boundary; the full book name remains in product metadata. Both single and bundle listings deliberately use the owner's exact requested format.
 - Next authorised action: Run existing GitHub PR checks, record observed result, then obtain the separate owner release approval required by AGENTS.md before any merge to the production branch.
+
+### 2026-12-05 21:00 Europe/London — Short Etsy title CI verified; release pending
+- Stage / purpose: Complete off-production verification for PR #146.
+- Changed: Documentation checkpoint only on fix/hen-bea-short-etsy-titles-20261205; runtime and tests remain exactly as tested at 91fc56b944135ae6ca50506e79a007e9978acff0.
+- Verified: Verify Poster_gen run 47568599127 / job 145826002913 completed SUCCESS under Node v24.22.3. Full npm test: 693 passed, 0 failed, 0 skipped, 22.2 seconds. Both new title regressions passed, including real ZIP/PDF long bundle processing. Existing syntax/import checks passed. Reviewed PR diff consists only of two runtime modules, their two existing test files and this ledger.
+- Not yet verified / blocked: No production release, live authenticated uploader check or Etsy seller write. Existing saved reviews and published listings are unchanged by the staged generator update.
+- Deploy / credit impact: This documentation-only commit uses [skip netlify] and [skip actions] to avoid repeating builds/tests when code is unchanged. No production branch write; PR #146 remains draft pending explicit owner release approval required by AGENTS.md.
+- Risks / decisions: Titles use the exact requested suffix and conservative 14-token maximum; long names are trimmed only in generated title text.
+- Next authorised action: Owner approval for a single production release, then verify the published exact source and live uploader.
