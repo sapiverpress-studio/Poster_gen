@@ -39,3 +39,18 @@ test('search variant is recognised without a descriptive page title',()=>{
  const p=plan('5-6',['spell']);p.pages=p.pages.map(x=>({...x,title:'Activity',variant:'search'}));
  assert.ok(bookDetails(p).hasSearch);assert.ok(bookDetails(p).tags.includes('kids word search'));
 });
+
+test('generated book titles retain the book name and print-ready suffix below 15 words',()=>{
+ const titles=['Hen & Bea Winter Biscuit Bake','Hen & Bea’s Spring Garden','  Hen   & Bea   Robot Adventure  ','One Two Three Four Five Six Seven Eight Nine Ten','One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve','One Two Three Four Five Six Seven Eight Nine - Eleven'];
+ for(const title of titles){
+  const p={...plan(),title},details=bookDetails(p);
+  assert.equal(details.name,title,'the actual book name must not change');
+  assert.ok(details.etsyTitle.endsWith(' - Print Ready Pack'));
+  assert.ok(details.etsyTitle.split(/\s+/).length<15,details.etsyTitle);
+  assert.ok(details.etsyTitle.length<=140);
+  assert.ok(!details.etsyTitle.includes('  '));
+ }
+ assert.equal(bookDetails({...plan(),title:titles[0]}).etsyTitle,'Hen & Bea Winter Biscuit Bake - Print Ready Pack');
+ assert.equal(bookDetails({...plan(),title:titles[4]}).etsyTitle,'One Two Three Four Five Six Seven Eight Nine Ten - Print Ready Pack');
+ assert.equal(bookDetails({...plan(),title:titles[5]}).etsyTitle,'One Two Three Four Five Six Seven Eight Nine - Print Ready Pack');
+});
