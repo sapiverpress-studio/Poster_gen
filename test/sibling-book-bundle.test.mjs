@@ -26,7 +26,7 @@ test('one browser batch, four exact sources, only three manifests and printable 
  assert.equal(source.files.length,6);assert.equal(validateSiblingEntries(source.files).length,3);
  assert.ok(source.files.every(f=>/^Ages_\d-\d\/(?:BOOK_PLAN\.json|Activity_Book_A4\.pdf)$/.test(f.name)));
  const bundle=await inspectSiblingBundle(outer);
- assert.equal(bundle.editions.length,3);assert.ok(bundle.details.etsyTitle.startsWith('Progressive Learning Activity Pack — Ages 4–7'));assert.ok(bundle.details.description.includes('move on to harder activities'));assert.ok(bundle.details.tags.includes('progressive learning'));assert.equal(bundle.details.tags.length,13);assert.ok(bundle.details.tags.every(t=>t.length<=20));assert.ok(bundle.details.description.includes('120 numbered interior pages'));
+ assert.equal(bundle.editions.length,3);assert.equal(bundle.details.etsyTitle,'Hen & Bea Winter Biscuit Bake - Print Ready Pack');assert.ok(bundle.details.etsyTitle.split(/\s+/).length<15);assert.ok(bundle.details.description.includes('move on to harder activities'));assert.ok(bundle.details.tags.includes('progressive learning'));assert.equal(bundle.details.tags.length,13);assert.ok(bundle.details.tags.every(t=>t.length<=20));assert.ok(bundle.details.description.includes('120 numbered interior pages'));
  const all=[];for(const f of bundle.delivery.files){assert.ok(f.bytes<=20_000_000);all.push(...(await inspectArchive(f.data)).files);}
  assert.ok(bundle.delivery.files.length<=5);assert.equal(all.filter(f=>f.format==='pdf').length,3);assert.equal(all.filter(f=>f.format==='pdf').reduce((s,f)=>s+f.pages,0),123);
  for(const f of fixtures)assert.deepEqual(all.find(x=>x.name==='Ages_'+f.age+'_Activity_Book_A4.pdf').data,f.pdf);
@@ -78,4 +78,14 @@ test('actual upload controller prepares one or four reviews and blocks insuffici
   assert.equal(posts.length,scenario.expected,el('sibling-status').textContent);
   if(scenario.expected){assert.equal(el('sibling-bundle-only').disabled,true);assert.equal(posts[0].metadata.kind,'activity-book-bundle');assert.equal(posts[0].metadata.price,3.99);await el('sibling-prepare').handlers.click();assert.equal(posts.length,scenario.expected,'Resuming must not create duplicate reviews');}
  }
+});
+
+test('long bundle titles keep the same bounded format as individual books',async()=>{
+ const title='One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve';
+ const fixtures=await Promise.all(ages.map(age=>fixture(age,{...plan(age),title})));
+ const batch=await prepareSiblingSources(fixtures.map(f=>f.file),{mode:'bundle'});
+ const bundle=await inspectSiblingBundle(Buffer.from(await batch.items[0].blob.arrayBuffer()));
+ assert.equal(bundle.details.etsyTitle,'One Two Three Four Five Six Seven Eight Nine Ten - Print Ready Pack');
+ assert.ok(bundle.details.etsyTitle.split(/\s+/).length<15);
+ assert.ok(bundle.details.description.includes('Three complete printable editions'));
 });
