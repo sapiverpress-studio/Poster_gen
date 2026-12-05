@@ -1,4 +1,13 @@
-## CURRENT PROJECT SNAPSHOT — 5 December 2026: Short Hen & Bea Etsy titles STAGED
+## CURRENT PROJECT SNAPSHOT — 5 December 2026 21:03 GMT: Short Hen & Bea Etsy titles LIVE
+- Owner explicitly approved deployment of PR #146. Squash release 4360ac0b71135e98f3ad97a8558f731b4468dbce on production source feature/canva-oauth-callback is published as READY Netlify production deploy 6b147c029a790bb6cedb74f6, at 2026-12-05T21:03:16.039Z; error null. Project current-deploy readback agrees.
+- Both new individual-book and three-age bundle uploads generate "Title of book - Print Ready Pack", fewer than 15 whitespace-delimited tokens including the separator. Long generated titles end at a word boundary; original full book metadata remains intact. Existing saved reviews and published listings retain their existing title.
+- VERIFIED: GitHub run 47568599127 passed 693/693 tests under Node 24. The released tree f537be2ea3be298aa5b6e85e82a7c568a421dc07 exactly matches reviewed PR head d46e78421374efbf4a67facdf47cde81516fe736; the only difference from tested source 91fc56b944135ae6ca50506e79a007e9978acff0 is the documentation of successful checks. Live deploy includes the uploader/review routes. No real seller upload/publication was used as a release test.
+- One owner-approved production build completed. This release-record-only commit uses Netlify and Actions skip markers to avoid a second build. No existing Etsy listing, customer file, product approval or automation was changed.
+- Earlier snapshots below are historical; this is the current release state.
+
+---
+
+## Historical checkpoint — 5 December 2026: Short Hen & Bea Etsy titles STAGED
 - Owner-requested format: "Title of book - Print Ready Pack", fewer than 15 words. Shared generator implemented for single books and three-age bundles on fix/hen-bea-short-etsy-titles-20261205; syntax and extracted synchronous metadata checks passed. GitHub Node 24 run 47568599127 passed all 693 tests with zero failures, including native single-book and bundle PDF/ZIP coverage; NOT DEPLOYED.
 - Actual production source independently verified at a494432540a3cc7073dd98cc9a45c6f168e92d02, READY Netlify deploy 6b12969c4c2ce5678d6eecab. Earlier snapshots below are historical. Production release requires separate owner approval under AGENTS.md; development commit and PR use the Netlify skip marker.
 
@@ -2091,3 +2100,12 @@ No Etsy listing or PrintShrimp order was created. Production deploy settings lef
 - Deploy / credit impact: This documentation-only commit uses [skip netlify] and [skip actions] to avoid repeating builds/tests when code is unchanged. No production branch write; PR #146 remains draft pending explicit owner release approval required by AGENTS.md.
 - Risks / decisions: Titles use the exact requested suffix and conservative 14-token maximum; long names are trimmed only in generated title text.
 - Next authorised action: Owner approval for a single production release, then verify the published exact source and live uploader.
+
+### 2026-12-05 21:03 Europe/London — Owner-approved short-title release verified
+- Stage / purpose: Deploy PR #146 after Jim replied "Yes" to the explicit deployment request.
+- Changed: PR marked ready and squash-merged with an explicit release message onto feature/canva-oauth-callback as 4360ac0b71135e98f3ad97a8558f731b4468dbce. Runtime changes are limited to the two reviewed book-title generators.
+- Verified: Released Git tree equals the reviewed branch tree f537be2ea3be298aa5b6e85e82a7c568a421dc07. Full Node 24 CI previously passed 693/693, zero failed/skipped. Netlify deploy 6b147c029a790bb6cedb74f6 reports READY, context production, exact release SHA, correct production source branch, error null, published at 2026-12-05T21:03:16.039Z; current project deploy also points to it. Uploader function and expected routes included.
+- Not yet verified / blocked: Authenticated Android upload using a new real book has not been performed; no live seller listing or sample product created by release verification.
+- Deploy / credit impact: One expressly approved production build completed. This documentation-only follow-up uses [skip netlify] and [skip actions]; no repeat deployment or tests required for unchanged code.
+- Risks / decisions: Existing saved reviews and published listings keep their stored titles; new preparations use the new format.
+- Next authorised action: Normal owner use of the refreshed uploader.
