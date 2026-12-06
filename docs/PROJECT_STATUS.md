@@ -1,3 +1,7 @@
+## CURRENT PROJECT SNAPSHOT — 6 December 2026 11:15 GMT: Bundle-only Activity House handoff LIVE
+- Owner approved coordinated release. SapiverForge sync consumer 25503ab1fec3f5db83f1e24c691944d582ad5644 was merged first; uploader 60e5399be57b3d57fd9090ef416505550a441463 then became current READY Netlify production deploy 6b1543bda2b3b8ab49eca46b at 11:15:28 GMT. Both released trees equal the tested PR trees. GitHub PR checks 47642481440 and 47642470941 passed.
+- After the explicit public-online opt-in on a newly prepared bundle, the one published Etsy listing queues all three exact companion editions for the existing verified sync. This release did not create any Etsy listing, publish a companion, or backfill an old product. First live end-to-end bundle remains unverified. Historical staged notes below are not current.
+
 ## STAGED — 6 December 2026: Bundle-only Activity House companions
 - Off-production implementation. The current live uploader still does not queue companions from bundle-only reviews. Production release requires separate owner approval.
 - A new bundle retains each of the three exact Worksheet Forge archives privately, alongside the same printable-only checkout. The bundle review retains explicit public-online approval per batch, consumes one Etsy product slot, and does not start an individual listing. Historical PDF-only bundles remain unchanged.
@@ -2121,3 +2125,7 @@ No Etsy listing or PrintShrimp order was created. Production deploy settings lef
 - Not yet verified / blocked: Production release, public URLs, and real merchant publication not attempted. Existing PDF-only bundles have no stored companion archives and need the exact originals restored through a separate repair; do not relist to repeat a public site sync.
 - Deploy / credit impact: Development commit and PR use [skip netlify]. No merge, deployment, marketplace mutation, credentials change or Work credits.
 - Next authorised action: Obtain a coordinated release approval; release the SapiverForge sync consumer before enabling the newly tested uploader, then verify the next public companion receipt and exact permanent QR destinations.
+
+### 2026-12-06 11:15 GMT — Bundle companions release verified
+- Both paired PRs passed GitHub checks and merged with Jim's explicit approval, sync consumer first. Source trees match checked heads. Netlify reports the uploader production release current and ready. One uploader build; the sync source did not require a site build. Docs only here, with Netlify/Actions skip markers.
+- Next: verify the first newly approved live bundle's three public companion receipts. Earlier Robot Building bundle is PDF-only and not changed by this release.
