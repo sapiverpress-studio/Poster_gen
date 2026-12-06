@@ -1,0 +1,58 @@
+{
+  "listingId": 4633521043,
+  "revision": "6uv6s5BcSYTbll5gAJZ6Jyw0k-dPGmll",
+  "sourceHash": "0278ac9b7c4fdbd4f4bc7c50d40b8d4297e6532d47b2b5c4e65a285fa8ecc3ec",
+  "members": [
+    {
+      "age": "4-5",
+      "sha256": "a8325d816f0c0588e916d0c6f42cf1e3596b89d3546742f0cadcb9138961c7f5",
+      "bytes": 76093727,
+      "bookId": "hb-540db3f5f04c5b7c2dd41ff9a2855f02",
+      "manifestHash": "76ab18db9e34c43cf6b9c90b565205c0f68b41a49832040f3dc8f788de0aa3f3",
+      "printable": [
+        {
+          "name": "Etsy/Activity_Book_Part_1_PDF_Pages_1-28.pdf",
+          "sha256": "9a1af623439a0f69b6ef7caf8eda7208bb8cf0a17c5bb63e6b3bb0d90fb8eb3c"
+        },
+        {
+          "name": "Etsy/Activity_Book_Part_2_PDF_Pages_29-41.pdf",
+          "sha256": "ecf82b179b868ed81106af606c57ab05bb5e0392f0c7917c7ced827efddf559a"
+        }
+      ]
+    },
+    {
+      "age": "5-6",
+      "sha256": "7b3d8a3ef5467245c6336195fa24f3485e7623957c83b5fece7f8a07e5124885",
+      "bytes": 79652941,
+      "bookId": "hb-ecb65a172df48d480c9d9c1498c996e5",
+      "manifestHash": "54ee5dca88def928cf0387dd805c5bae904445f6d2cbe1142ba1158ada156684",
+      "printable": [
+        {
+          "name": "Etsy/Activity_Book_Part_1_PDF_Pages_1-26.pdf",
+          "sha256": "6836cd65a9e98c48614fdb28e77714e9f491342fb758e0413ef5bdcf3e9b1a9a"
+        },
+        {
+          "name": "Etsy/Activity_Book_Part_2_PDF_Pages_27-41.pdf",
+          "sha256": "b3d8639da75e4c15b70406f5b18abd42aa31c52342d8a573ab33f10845781c9c"
+        }
+      ]
+    },
+    {
+      "age": "6-7",
+      "sha256": "09aa07893de6877b7fc87fb43c1eb7a265088d1783c13826480fdf5ba232885f",
+      "bytes": 81270072,
+      "bookId": "hb-28f448b8fb0ac0d137ea577331b6b5b5",
+      "manifestHash": "d92fd2136aab200db2df200f6b9b9e715aa03f64e48f6311a6878cdc421bd0db",
+      "printable": [
+        {
+          "name": "Etsy/Activity_Book_Part_1_PDF_Pages_1-26.pdf",
+          "sha256": "17d2097d7a1a9bfd2e6f041eda09860dcadb1c6abb4e8a3a9817e948603af1ec"
+        },
+        {
+          "name": "Etsy/Activity_Book_Part_2_PDF_Pages_27-41.pdf",
+          "sha256": "87c02a94b2e6b15866fd6487e2d73a7dd98124d3c8769b9154b020316854fdd7"
+        }
+      ]
+    }
+  ]
+}
