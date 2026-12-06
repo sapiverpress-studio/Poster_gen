@@ -253,3 +253,30 @@ test('exact existing activity-book recovery verifies saved files and images, act
  const brokenStart=broken.calls.length;await assert.rejects(recoverExactBook(broken),/gallery_rank_or_alt_mismatch/);assert.equal(broken.listing().state,'draft');assert.ok(broken.calls.slice(brokenStart).every(([,o])=>!o.method||o.method==='GET'));
  const lost=await failedBook();lost.files().pop();const lostStart=lost.calls.length;await assert.rejects(recoverExactBook(lost),/Digital file count mismatch/);assert.equal(lost.listing().state,'draft');assert.ok(lost.calls.slice(lostStart).every(([,o])=>!o.method||o.method==='GET'));
 });
+
+test('bundle stages private edition chunks in one product and refuses incomplete sources',async()=>{
+ const uploads=memory(),dispatched=[];
+ const web=createPosterUploadHandler({env,uploads,client:{},dispatchJob:async(...args)=>dispatched.push(args)});
+ const csrf='unit-test-csrf',cookie='__Host-poster_owner='+seal({csrf,expiry:Date.now()+60000},secret,'poster-owner');
+ const req=(path,method,body,token=csrf)=>web(new Request(origin+path,{
+  method,headers:{cookie,origin,'sec-fetch-site':'same-origin','x-poster-csrf':token},body
+ }),{});
+ const archives=[4,5,6].map(n=>Buffer.alloc(40,n));
+ const companions=archives.map((buf,i)=>({age:(i+4)+'-'+(i+5),bytes:buf.length,sha256:digest(buf)}));
+ const body=JSON.stringify({filename:'Sibling.zip',bytes:40,type:'digital',metadata:{kind:'activity-book-bundle',price:3.99,useEmbeddedText:true},bundleCompanions:companions});
+ const init=await req('/poster/uploads','POST',body);
+ assert.equal(init.status,201,await init.clone().text());
+ const revision=(await init.json()).id,base='/poster/uploads/'+revision,blob=base+'/bundle-companions/';
+ assert.equal((await req(base+'/finish','POST')).status,409);
+ assert.equal((await req(blob+'4-5/0','PUT',archives[0],'wrong')).status,403);
+ assert.equal((await req(blob+'7-8/0','PUT',archives[0])).status,400);
+ assert.equal((await req(blob+'4-5/0','PUT',Buffer.alloc(39))).status,400);
+ for(let i=0;i<3;i++)assert.equal((await req(blob+companions[i].age+'/0','PUT',archives[i])).status,200);
+ assert.equal((await req(blob+'4-5/0','PUT',archives[0])).status,200);
+ assert.equal((await req(blob+'4-5/0','PUT',archives[2])).status,409);
+ assert.equal((await req(base+'/finish','POST')).status,202);
+ assert.equal(dispatched.length,1);
+ const keys=[...uploads.map.keys()];
+ assert.equal(keys.filter(k=>/^products\/[^/]+\/record$/.test(k)).length,1);
+ assert.equal(keys.filter(k=>k.startsWith('claims/')&&k.endsWith('/publish')).length,0);
+});

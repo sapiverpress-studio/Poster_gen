@@ -1,3 +1,7 @@
+## STAGED — 6 December 2026: Bundle-only Activity House companions
+- Off-production implementation. The current live uploader still does not queue companions from bundle-only reviews. Production release requires separate owner approval.
+- A new bundle retains each of the three exact Worksheet Forge archives privately, alongside the same printable-only checkout. The bundle review retains explicit public-online approval per batch, consumes one Etsy product slot, and does not start an individual listing. Historical PDF-only bundles remain unchanged.
+
 ## CURRENT PROJECT SNAPSHOT — 5 December 2026 21:03 GMT: Short Hen & Bea Etsy titles LIVE
 - Owner explicitly approved deployment of PR #146. Squash release 4360ac0b71135e98f3ad97a8558f731b4468dbce on production source feature/canva-oauth-callback is published as READY Netlify production deploy 6b147c029a790bb6cedb74f6, at 2026-12-05T21:03:16.039Z; error null. Project current-deploy readback agrees.
 - Both new individual-book and three-age bundle uploads generate "Title of book - Print Ready Pack", fewer than 15 whitespace-delimited tokens including the separator. Long generated titles end at a word boundary; original full book metadata remains intact. Existing saved reviews and published listings retain their existing title.
@@ -2109,3 +2113,11 @@ No Etsy listing or PrintShrimp order was created. Production deploy settings lef
 - Deploy / credit impact: One expressly approved production build completed. This documentation-only follow-up uses [skip netlify] and [skip actions]; no repeat deployment or tests required for unchanged code.
 - Risks / decisions: Existing saved reviews and published listings keep their stored titles; new preparations use the new format.
 - Next authorised action: Normal owner use of the refreshed uploader.
+
+### 2026-12-06 Europe/London — Bundle-only companion handoff staged
+- Stage / purpose: Owner is moving to bundle-only and requested that the single Etsy listing trigger the existing Activity House workflow for the exact age editions.
+- Changed: fix/bundle-activity-house-20261206 adds private edition chunk staging/resume and exact plan binding in the uploader. With the public-web option explicitly checked at Deploy, the existing sync queue receives one item for the approved listing; buyer PDFs, quota, and existing singles/trio behaviour are unchanged.
+- Verified: Full local Node 24 regression suite passed 695/695, including authenticated mock chunk routes, incomplete/duplicate chunk handling, one-product preparation and existing rights opt-in. The paired SapiverForge contract passed 24/24 using all three exact Robot Building archives and a simulated public route.
+- Not yet verified / blocked: Production release, public URLs, and real merchant publication not attempted. Existing PDF-only bundles have no stored companion archives and need the exact originals restored through a separate repair; do not relist to repeat a public site sync.
+- Deploy / credit impact: Development commit and PR use [skip netlify]. No merge, deployment, marketplace mutation, credentials change or Work credits.
+- Next authorised action: Obtain a coordinated release approval; release the SapiverForge sync consumer before enabling the newly tested uploader, then verify the next public companion receipt and exact permanent QR destinations.

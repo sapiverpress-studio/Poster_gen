@@ -70,13 +70,13 @@ test('actual upload controller prepares one or four reviews and blocks insuffici
   const els={},storage=new Map(),posts=[];
   function el(id){return els[id]??={checked:id==='sibling-bundle-only',disabled:false,dataset:{remaining:String(scenario.slots)},files:[1,2,3],textContent:'',handlers:{},addEventListener(k,v){this.handlers[k]=v},replaceChildren(){},append(){}};}
   const doc={getElementById:el,querySelector:()=>({content:'csrf'}),createElement:()=>el('dummy'),createTextNode:s=>s};
-  const prepare=async(files,{mode})=>({title:'Test',items:Array.from({length:siblingSlotCount(mode)},(_,i)=>({label:i?'Age '+i:'Bundle',kind:i?'activity-book':'activity-book-bundle',filename:'file'+i+'.zip',blob:{size:1,arrayBuffer:async()=>new Uint8Array([i]).buffer}}))});
+  const prepare=async(files,{mode})=>({title:'Test',books:ages.map(age=>({age,file:new Blob([age])})),items:Array.from({length:siblingSlotCount(mode)},(_,i)=>({label:i?'Age '+i:'Bundle',kind:i?'activity-book':'activity-book-bundle',filename:'file'+i+'.zip',blob:{size:1,arrayBuffer:async()=>new Uint8Array([i]).buffer}}))});
   const fetch=async(path,opt)=>{let data;if(opt.method==='POST'){posts.push(JSON.parse(opt.body));data={id:String(posts.length).padStart(32,'0'),chunkBytes:1,phase:'ready_for_approval'};}else data={phase:'ready_for_approval'};return {ok:true,status:200,json:async()=>data};};
   new Function('document','sessionStorage','prepareSiblingSources','siblingBatchMode','siblingSlotCount','crypto','fetch','setTimeout',controller)(doc,{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},prepare,siblingBatchMode,siblingSlotCount,{subtle:{digest:async()=>new Uint8Array([1]).buffer}},fetch,fn=>fn());
   el('sibling-price').value='3.99';el('sibling-bundle-only').checked=scenario.mode==='bundle';el('sibling-bundle-only').handlers.change();
   await el('sibling-prepare').handlers.click();
   assert.equal(posts.length,scenario.expected,el('sibling-status').textContent);
-  if(scenario.expected){assert.equal(el('sibling-bundle-only').disabled,true);assert.equal(posts[0].metadata.kind,'activity-book-bundle');assert.equal(posts[0].metadata.price,3.99);await el('sibling-prepare').handlers.click();assert.equal(posts.length,scenario.expected,'Resuming must not create duplicate reviews');}
+  if(scenario.expected){assert.equal(el('sibling-bundle-only').disabled,true);assert.equal(posts[0].metadata.kind,'activity-book-bundle');assert.equal(posts[0].metadata.price,3.99);assert.equal(posts[0].bundleCompanions?.length||0,scenario.mode==='bundle'?3:0);await el('sibling-prepare').handlers.click();assert.equal(posts.length,scenario.expected,'Resuming must not create duplicate reviews');}
  }
 });
 
