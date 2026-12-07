@@ -27,11 +27,16 @@ test('one browser batch, four exact sources, only three manifests and printable 
  assert.ok(source.files.every(f=>/^Ages_\d-\d\/(?:BOOK_PLAN\.json|Activity_Book_A4\.pdf)$/.test(f.name)));
  const bundle=await inspectSiblingBundle(outer);
  assert.equal(bundle.editions.length,3);assert.equal(bundle.details.etsyTitle,'Hen & Bea Winter Biscuit Bake - Print Ready Pack');assert.ok(bundle.details.etsyTitle.split(/\s+/).length<15);assert.ok(bundle.details.description.includes('move on to harder activities'));assert.ok(bundle.details.tags.includes('progressive learning'));assert.equal(bundle.details.tags.length,13);assert.ok(bundle.details.tags.every(t=>t.length<=20));assert.ok(bundle.details.description.includes('120 numbered interior pages'));
- const all=[];for(const f of bundle.delivery.files){assert.ok(f.bytes<=20_000_000);all.push(...(await inspectArchive(f.data)).files);}
- assert.ok(bundle.delivery.files.length<=5);assert.equal(all.filter(f=>f.format==='pdf').length,3);assert.equal(all.filter(f=>f.format==='pdf').reduce((s,f)=>s+f.pages,0),123);
- for(const f of fixtures)assert.deepEqual(all.find(x=>x.name==='Ages_'+f.age+'_Activity_Book_A4.pdf').data,f.pdf);
+ const all=bundle.delivery.files;
+ assert.equal(all.length,4);assert.ok(all.every(f=>f.bytes<=20_000_000));assert.equal(all.slice(0,3).reduce((s,f)=>s+f.pages,0),123);
+ assert.equal(all[3].name,'04_Start_Here.pdf');assert.ok(bundle.instructions.includes('no ZIP extraction'));
+ for(const [i,f] of fixtures.entries()){assert.equal(all[i].name,String(i+1).padStart(2,'0')+'_Activity_Book_Ages_'+f.age+'.pdf');assert.deepEqual(all[i].data,f.pdf);}
  const changed=await inspectSiblingBundle(outer,{instructions:'Corrected printing instructions',licence:'Corrected personal licence'});
- const readme=changed.delivery.contents.find(f=>f.name==='READ_ME_FIRST.txt');assert.ok(readme.data.toString().includes('Corrected personal licence'));
+ assert.ok(changed.instructions.includes('Corrected printing instructions'));assert.equal(changed.licence,'Corrected personal licence');assert.equal(changed.delivery.files.at(-1).name,'04_Start_Here.pdf');
+ const fallback=await inspectSiblingBundle(outer,{instructions:'Unzip the ZIP files.',licence:'Corrected personal licence'});
+ assert.ok(fallback.delivery.files.every(f=>f.name.endsWith('.zip')));
+ const readme=fallback.delivery.contents.find(f=>f.name==='READ_ME_FIRST.txt');assert.ok(readme.data.toString().includes('Corrected personal licence'));
+ assert.equal(bundle.sku,fallback.sku);assert.equal(bundle.editions[0].pdfs[0].sha256,fallback.editions[0].pdfs[0].sha256);
  await assert.rejects(()=>prepareSiblingSources([fixtures[0].file,fixtures[0].file,fixtures[2].file]),/consecutive/);
  const other=await fixture('6-7',{...plan('6-7'),seed:'wrong'});
  await assert.rejects(()=>prepareSiblingSources([fixtures[0].file,fixtures[1].file,other.file]),/generation seed/);
@@ -88,4 +93,17 @@ test('long bundle titles keep the same bounded format as individual books',async
  assert.equal(bundle.details.etsyTitle,'One Two Three Four Five Six Seven Eight Nine Ten - Print Ready Pack');
  assert.ok(bundle.details.etsyTitle.split(/\s+/).length<15);
  assert.ok(bundle.details.description.includes('Three complete printable editions'));
+});
+
+
+test('complete editions preserve page order and size; oversized non-image PDF fails safely',async()=>{
+ const {completeEdition,directSiblingDownloads}=await import('../lib/sibling-direct-delivery.mjs');
+ const a=await PDFDocument.create(),b=await PDFDocument.create();
+ for(let i=0;i<20;i++)a.addPage([595.276,841.89]);
+ for(let i=0;i<21;i++)b.addPage([595.276,841.89]);
+ const edition={age:'4-5',pdfs:[{data:Buffer.from(await a.save())},{data:Buffer.from(await b.save())}]};
+ const f=await completeEdition(edition,'01_Activity_Book_Ages_4-5.pdf');
+ assert.equal(f.pages,41);assert.equal((await PDFDocument.load(f.data)).getPageCount(),41);
+ await assert.rejects(()=>completeEdition(edition,'book.pdf',{max:100}),/single full-page image/);
+ assert.equal(await directSiblingDownloads([edition,edition,edition],{count:3}),null);
 });
