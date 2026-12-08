@@ -350,3 +350,15 @@ test('owner-only international review identifies excluded titles and exact Etsy 
  assert.match(html,/Poster &lt;unsafe&gt;/);
  assert.doesNotMatch(html,/Poster <unsafe>/);
 });
+
+test('show all 20 digital photos in owner review without exposing physical or out-of-range indices',async()=>{
+ const f=fixture(),id='v'.repeat(32),path='/poster/uploads/'+id+'/mockups/';
+ await f.uploads.setJSON(assetKey(id),{phase:'ready_for_approval',type:'digital',previewCount:20});
+ await f.uploads.set('uploads/'+id+'/mockups/19.jpg',new Uint8Array([255,216,255]));
+ assert.equal((await f.handler(request(path+'19'),f.context)).status,200);
+ assert.equal((await f.handler(new Request(origin+path+'19'),f.context)).status,401);
+ assert.equal((await f.handler(request(path+'20'),f.context)).status,404);
+ assert.equal((await f.handler(request(path+'019'),f.context)).status,404);
+ await f.uploads.setJSON(assetKey(id),{phase:'ready_for_approval',type:'physical',previewCount:20});
+ assert.equal((await f.handler(request(path+'19'),f.context)).status,404);
+});
