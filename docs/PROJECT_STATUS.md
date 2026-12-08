@@ -1,3 +1,8 @@
+## CURRENT PROJECT SNAPSHOT — 8 December 2026: Etsy audit recovery STAGED
+- Production remains the 20-photo uploader release, Netlify READY deploy 6b17af266320d4de681f1f70, source 4fa5edab1db5dbd7ec8888833e0379e569def0e9. This audit fix is not yet released.
+- A failed refresh previously hid the last successful audit and falsely showed an empty catalogue. The staged patch retains the saved results read-only and reports the failing stage and HTTP status when available. Etsy changes still require a fresh successful audit.
+- The explicit audit now uses one seller-authenticated snapshot instead of gating on a separate public active reference read. Earlier live runs did not record the original failing request; do not infer an Etsy outage or promise that the separate Pinterest feed is fixed.
+
 ## CURRENT PROJECT SNAPSHOT — 8 December 2026: Hen & Bea 20-photo gallery STAGED
 - Production remains Netlify READY deploy 6b16c3038c33c41f70517aa1 (bd4ded47a5f745d0a18676ccca4326538fef6275) on feature/canva-oauth-callback. It includes the complete age-specific Etsy PDF delivery with ZIP fallback, not the staged gallery.
 - In the staged gallery, new single-book and progressive bundle reviews select up to 20 distinct high-resolution images from the actual printable PDFs. The bundle leads with all three covers, then seven distinct activity types before the individual covers. Review and worker transport support slots 1–20. Existing Etsy drafts and listings are not migrated or republished by the release.
@@ -2149,3 +2154,12 @@ No Etsy listing or PrintShrimp order was created. Production deploy settings lef
 - Pending: merchant live 20-image read-back, existing Allotment Day draft verification/recovery, and deployment. Gallery is verified locally with actual PDF extracts; no real Etsy mutation was used as a software test.
 - Deploy / credit impact: skip-marked development branch and draft PR only. No Netlify production write, marketplace publication, paid media generation or workflow scheduling.
 - Next authorised action: obtain explicit owner approval for one release, then verify current deployment independently. Recover any exact held draft in place only after separate verification; never create a duplicate.
+
+
+### 2026-12-08 10:22 GMT — Etsy catalogue audit and last-good display staged
+- Stage / purpose: Fix the catalogue showing zero products after a failed audit; prevent the separate public active listing reference pass from blocking the seller audit.
+- Changed: fix/etsy-audit-reliability-20261208 refactors the explicit catalogue job in lib/github-publication.mjs to reuse the seller snapshot and preserves section and physical reference validation. lib/shop-catalogue-audit.mjs and lib/worker-diagnostics.mjs attach allowlisted stage/reason and optional HTTP status; no raw errors or provider bodies. The catalogue route and manager keep dated last-good results read-only, and suppress retries while the private queue confirms a running job.
+- Verified: Initial local suite exposed three now-obsolete fixture assertions, updated against the actual split of reference load and explicit audit. Final Node 24 suite 706/706 passed. Regression covers 101 seller listings while the public reference endpoint is unavailable, simulated seller 503, unchanged last-good audit, fail-closed listing controls, and no duplicate dispatch for an already-running audit. Current production deployment checked read-only.
+- Pending: Production authorisation, live read-only audit, and any separate public Etsy/Pinterest sync. Failed live runs 48033227450 and 48033398088 used the old generic error; exact prior rejection not recorded.
+- Deploy / credit impact: One off-production branch/PR with [skip netlify]. No live listing, supplier order, migration, credential change or production deploy.
+- Next authorised action: Obtain approval for one Netlify release, then verify the live read-only uploader audit before downstream Etsy sync and Pinterest.

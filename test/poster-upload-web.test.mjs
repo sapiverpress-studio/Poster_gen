@@ -362,3 +362,29 @@ test('show all 20 digital photos in owner review without exposing physical or ou
  await f.uploads.setJSON(assetKey(id),{phase:'ready_for_approval',type:'physical',previewCount:20});
  assert.equal((await f.handler(request(path+'19'),f.context)).status,404);
 });
+
+test('catalogue keeps the last verified results read-only when the newest audit fails',async()=>{
+ const f=fixture();
+ await f.uploads.setJSON('catalogue/audit',{version:1,checkedAt:Date.now()-60000,sections:[{id:99,title:'Trio Collection'}],listings:[{id:123,type:'physical',title:'Saved Trio',section:'Trio Collection',state:'active'}]});
+ const diagnostic={stage:'listings_active',reason:'etsy_request_failed',httpStatus:503};
+ await f.uploads.setJSON('catalogue/audit-status',{phase:'needs_investigation',checkedAt:Date.now(),diagnostic});
+ const page=await f.handler(request('/poster/catalogue?section=Trio+Collection'),f.context);
+ const html=await page.text();
+ assert.match(html,/Saved Trio/);
+ assert.match(html,/last successful Etsy audit/);
+ assert.match(html,/data-fresh="false"/);
+ assert.match(html,/class="poster-toggle"[^>]*disabled/);
+ const status=await (await f.handler(request('/poster/catalogue/status'),f.context)).json();
+ assert.deepEqual(status.diagnostic,diagnostic);
+ assert.equal(status.summary,null);
+});
+
+test('a queued audit with a known running worker does not become eligible for retries merely due to age',async()=>{
+ const f=fixture(),queue=memory(),id='r'.repeat(32),key='jobs/'+id,now=Date.now();
+ await f.uploads.setJSON('catalogue/audit-status',{phase:'pending',checkedAt:now-300000,jobKey:key});
+ await queue.setJSON(key,{id,action:'catalog',phase:'running',startedAt:now-300000});
+ const handler=createPosterUploadHandler({env,uploads:f.uploads,queue,dispatchJob:async()=>{assert.fail('Duplicate dispatch');},clock:()=>now});
+ const status=await handler(request('/poster/catalogue/status'),f.context);
+ assert.equal((await status.json()).phase,'pending');
+ assert.equal((await handler(request('/poster/catalog/refresh','POST'),f.context)).status,202);
+});

@@ -39,7 +39,7 @@ test('folders show only small cards, real state and gated Etsy switches',()=>{
  assert.doesNotMatch(folder,/Data from Etsy\w+ private/);
  assert.match(studioHome({catalogue:audit}),/Six-poster pack/);
  const stale=folderCatalogue({audit,status:{phase:'available'},section:'Nature',clock:()=>now+3600001});
- assert.match(stale,/disabled/);assert.match(stale,/over one hour old/);
+ assert.match(stale,/disabled/);assert.match(stale,/last successful Etsy audit/);
 });
 test('owner selection allows only active/inactive listing IDs with fresh matching shop audit',()=>{
  const audit=snapshot();

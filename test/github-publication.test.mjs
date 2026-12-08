@@ -6,6 +6,7 @@ import {createGithubBridge} from '../lib/github-bridge.mjs';
 import {createRemoteStore} from '../lib/github-remote-store.mjs';
 import {runGithubJobs} from '../lib/github-publication.mjs';
 import {websiteEnv,createQueuedEtsyHandler} from '../lib/github-web.mjs';
+import {shipping,processing,returns,carriers} from './fixtures/poster-template.mjs';
 import {seal,unseal} from '../lib/oauth.mjs';
 const now=1800000000000,origin='https://poster.example.test',secret='a-long-test-encryption-secret-12345';
 const values={CANVA_CLIENT_SECRET:secret,CANVA_SETUP_PASSWORD:'test-password',CANVA_SITE_ORIGIN:origin,ETSY_PRINTS_KEYSTRING:'app',ETSY_PRINTS_SHARED_SECRET:'shared',SHRIMP_APIKEY:'test',POSTER_PUBLICATION_ENABLED:'true'};
@@ -144,7 +145,7 @@ test('worker fetches Etsy catalogue through read-only seller API and records bou
  const session={shop_name:'SapiverPrints',shop_id:456,user_id:'1',access_token:'1.token',refresh_token:'1.refresh',scope:'shops_r shops_w listings_r listings_w',expires_at:now+3600000,connected_at:now};
  await e.set('primary',seal(session,secret,'etsy-stored-tokens'));await q.setJSON(key,job);
  const calls=[];const request=async url=>{calls.push(url);if(url.includes('/seller-taxonomy/nodes'))return Response.json({results:[]});if(url.endsWith('/shops/456/sections'))return Response.json({results:[{shop_section_id:11,title:'Nature'},{shop_section_id:12,title:'Wall Art'}]});if(url.includes('/shops/456/listings?'))return Response.json({results:[]});if(url.includes('/shops/456/listings/active'))return Response.json({results:[{listing_id:123,shop_id:456,listing_type:'physical',state:'active',title:'Poster reference'},{listing_id:124,shop_id:456,listing_type:'digital',title:'Not a physical product'}]});return new Response('',{status:500});};
- await runGithubJobs({jobs:[{key,...job}],queue:q,uploads:u,etsyStore:e,env,clock:()=>now,request});
+ await runGithubJobs({jobs:[],queue:q,uploads:u,etsyStore:e,env,clock:()=>now,request});
  assert.equal((await u.get('template/catalog-status')).phase,'available');
  assert.equal((await u.get('template/catalog-status')).count,1);
  assert.deepEqual((await u.get('template/catalog')).listings.map(x=>x.listing_id),[123]);
@@ -166,11 +167,10 @@ test('catalogue fetch handles more than 100 active listings and rejects a partia
   const offset=Number(target.searchParams.get('offset'));
   return Response.json({results:Array.from({length:offset===0?100:1},(_,i)=>({shop_id:456,listing_id:10000+offset+i,listing_type:'physical',state:'active',title:'Print reference '+i}))});
  };
- await runGithubJobs({jobs:[{key,...job}],queue:q,uploads:u,etsyStore:e,env,request,clock:()=>now});
+ await runGithubJobs({jobs:[],queue:q,uploads:u,etsyStore:e,env,request,clock:()=>now});
  assert.deepEqual(seen,['0','100']);
  assert.equal((await u.get('template/catalog-status')).count,101);
  assert.equal((await u.get('template/catalog')).listings.length,101);
- assert.equal((await q.get(key)).phase,'complete');
 });
 test('a catalogue job is not acknowledged complete before the read-only API result is saved',async()=>{
  const queue=memory(),uploads=memory(),etsyStore=memory(),key='jobs/'+'r'.repeat(32),job={phase:'queued',action:'catalog',id:'r'.repeat(32),approvalHash:null,createdAt:now};
@@ -341,4 +341,46 @@ test('bridge keeps poster-upload and Etsy-private storage namespaces distinct',a
  const denied=await rpc({op:'get',store:'sapiver-etsy-private',key:'uploads/'+'p'.repeat(32)+'/state',type:'json'},403);
  assert.equal(denied.error,'Worker request denied');
  assert.equal(getStore('sapiver-etsy-private').map.has('uploads/'+'p'.repeat(32)+'/state'),false);
+});
+
+test('explicit audit works with 101 seller listings even when the public reference endpoint fails',async()=>{
+ const session={shop_name:'SapiverPrints',shop_id:456,user_id:'1',access_token:'1.token',refresh_token:'1.refresh',scope:'shops_r shops_w listings_r listings_w',expires_at:now+3600000,connected_at:now};
+ const sellerRows=Array.from({length:101},(_,i)=>({listing_id:1000+i,shop_id:456,state:'active',type:i===100?'download':'physical',shipping_profile_id:11,shop_section_id:13,title:'Poster '+i}));
+ async function fixture(fail){
+  const uploads=memory(),etsyStore=memory(),queue=memory(),key='jobs/'+'u'.repeat(32),job={action:'catalog',phase:'queued'},calls=[];
+  await queue.setJSON(key,job);await etsyStore.set('primary',seal(session,secret,'etsy-stored-tokens'));
+  const previous={version:1,checkedAt:now-1000,listings:[{id:1}]};await uploads.setJSON('catalogue/audit',previous);
+  const request=async(url,opts)=>{
+   assert.equal(opts?.method,undefined,'only Etsy reads');
+   const a=new URL(url),p=a.pathname; calls.push(p);
+   if(p.endsWith('/listings/active'))return new Response('public endpoint unavailable',{status:503});
+   if(p.endsWith('/shipping-carriers'))return Response.json(carriers);
+   if(p.endsWith('/shipping-profiles/11'))return Response.json({...shipping,shipping_profile_id:11});
+   if(p.endsWith('/shipping-profiles'))return Response.json({results:[{...shipping,shipping_profile_id:11}]});
+   if(p.endsWith('/readiness-state-definitions'))return Response.json({results:[{...processing,readiness_state_id:22}]});
+   if(p.endsWith('/policies/return'))return Response.json({results:[{...returns,return_policy_id:33}]});
+   if(p.endsWith('/production-partners'))return Response.json({results:[{production_partner_id:55,partner_name:'PrintShrimp',location:'Romford, England'}]});
+   if(p.endsWith('/sections'))return Response.json({results:[{shop_section_id:13,title:'Nature'}]});
+   if(p.endsWith('/listings')){
+    const rows=a.searchParams.get('state')==='active'?sellerRows:[],offset=Number(a.searchParams.get('offset'));
+    if(fail&&offset===100)return new Response('Never expose this provider response',{status:503});
+    return Response.json({count:rows.length,results:rows.slice(offset,offset+100)});
+   }
+   if(a.searchParams.has('includes'))return Response.json({images:[]});
+   assert.fail('Unexpected Etsy request: '+p);
+  };
+  const result=await runGithubJobs({jobs:[{key,...job}],queue,uploads,etsyStore,env,request,clock:()=>now});
+  return {result,uploads,calls,previous};
+ }
+ const ok=await fixture(false);
+ assert.equal(ok.result.cataloguePhase,'available');
+ assert.equal((await ok.uploads.get('catalogue/audit')).summary.totalListings,101);
+ assert.equal((await ok.uploads.get('catalogue/audit')).summary.activeDigital,1);
+ assert.equal((await ok.uploads.get('template/catalog')).listings.length,100);
+ assert.ok(ok.calls.every(p=>!p.endsWith('/listings/active')));
+ const failed=await fixture(true),diagnostic={stage:'listings_active',reason:'etsy_request_failed',httpStatus:503};
+ assert.deepEqual(failed.result.catalogueDiagnostic,diagnostic);
+ assert.deepEqual((await failed.uploads.get('catalogue/audit-status')).diagnostic,diagnostic);
+ assert.deepEqual(await failed.uploads.get('catalogue/audit'),failed.previous);
+ assert.doesNotMatch(JSON.stringify(failed.result),/provider response/);
 });
