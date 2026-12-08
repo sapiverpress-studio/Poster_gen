@@ -1,3 +1,7 @@
+## CURRENT PROJECT SNAPSHOT — 8 December 2026 07:18 GMT: Hen & Bea 20-photo gallery LIVE
+- Jim explicitly approved the uploader release. PR #151 passed GitHub workflow 48009294659 and was squash merged to feature/canva-oauth-callback at 4fa5edab1db5dbd7ec8888833e0379e569def0e9. Netlify confirms this exact commit is the current READY production deploy 6b17af266320d4de681f1f70, published at 2026-12-08T07:18:16.444Z.
+- New Hen & Bea book reviews now use the expanded gallery; the Allotment Day review remains an existing Etsy draft with its independently unresolved listing-metadata check. No merchant records changed during the software release, and real 20-photo Etsy read-back remains to be verified on the next requested listing.
+
 ## CURRENT PROJECT SNAPSHOT — 8 December 2026: Hen & Bea 20-photo gallery STAGED
 - Production remains Netlify READY deploy 6b16c3038c33c41f70517aa1 (bd4ded47a5f745d0a18676ccca4326538fef6275) on feature/canva-oauth-callback. It includes the complete age-specific Etsy PDF delivery with ZIP fallback, not the staged gallery.
 - In the staged gallery, new single-book and progressive bundle reviews select up to 20 distinct high-resolution images from the actual printable PDFs. The bundle leads with all three covers, then seven distinct activity types before the individual covers. Review and worker transport support slots 1–20. Existing Etsy drafts and listings are not migrated or republished by the release.
@@ -2149,3 +2153,10 @@ No Etsy listing or PrintShrimp order was created. Production deploy settings lef
 - Pending: merchant live 20-image read-back, existing Allotment Day draft verification/recovery, and deployment. Gallery is verified locally with actual PDF extracts; no real Etsy mutation was used as a software test.
 - Deploy / credit impact: skip-marked development branch and draft PR only. No Netlify production write, marketplace publication, paid media generation or workflow scheduling.
 - Next authorised action: obtain explicit owner approval for one release, then verify current deployment independently. Recover any exact held draft in place only after separate verification; never create a duplicate.
+
+
+### 2026-12-08 07:18 GMT — User-approved 20-photo gallery release verified
+- Changed: Squash merged PR #151 once after successful GitHub checks and Jim's explicit deployment approval. Exact release commit and published production deploy verified above.
+- Verified: Real Allotment Day PDFs produced 20 varied images in local generation and simulated merchant read-back. Live publication was not used as a deployment test.
+- Deploy / credit impact: One approved production deploy. This checkpoint updates only the development branch with both deployment and Actions skip markers; no second build or Etsy write.
+- Next: On the next requested listing, verify each photo, alt description, rank, customer download and companion link. Existing Allotment Day draft requires a distinct recovery; do not create a duplicate.
