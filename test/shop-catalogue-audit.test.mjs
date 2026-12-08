@@ -76,3 +76,14 @@ test('seller readback updates only local Etsy display state, keeping draft phase
  await assert.rejects(reconcileCatalogueProductStates({uploads,audit:different}),/types disagree/);
  assert.equal(map.get(key).etsyState,'active');
 });
+
+test('a failed refresh displays the previous verified catalogue but locks all Etsy changes',async()=>{
+ const a=await auditShopCatalogue({...setup(),clock:()=>1000});
+ const overview=folderCatalogue({audit:a,status:{phase:'needs_investigation'},clock:()=>1001});
+ assert.match(overview,/4<\/b> products/);
+ assert.match(overview,/last successful Etsy audit/);
+ assert.match(overview,/data-fresh="false"/);
+ const folder=folderCatalogue({audit:a,status:{phase:'pending'},section:'Nature',clock:()=>1001});
+ assert.match(folder,/Fox/);
+ assert.match(folder,/class="poster-toggle"[^>]*disabled/);
+});

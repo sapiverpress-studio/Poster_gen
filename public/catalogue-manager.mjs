@@ -9,7 +9,7 @@ const tell=s=>{if(status)status.textContent=s;};
 const buttons=[...document.querySelectorAll('#batch-on,#batch-off,#batch-remove-a3')];
 const refresh=document.getElementById('manager-refresh');
 refresh?.addEventListener('click',async()=>{
- if(busy)return;busy=true;refresh.disabled=true;tell('Refreshing Etsy listing status…');
+ if(busy)return;busy=true;refresh.disabled=true;if(root)root.dataset.fresh='false';disableAll(true);tell('Refreshing Etsy listing status…');
  try{
   const res=await fetch('/poster/catalog/refresh',{method:'POST',credentials:'same-origin',headers:{'x-poster-csrf':csrf},cache:'no-store'});
   const data=await res.json();if(!res.ok)throw Error(data.error||'Refresh was not accepted');
@@ -18,6 +18,7 @@ refresh?.addEventListener('click',async()=>{
    const check=await fetch('/poster/catalogue/status',{credentials:'same-origin',cache:'no-store'});
    const result=await check.json();if(!check.ok)throw Error('Audit status unavailable');
    if(result.phase==='available'){location.reload();return;}
+   if(result.phase==='needs_investigation'&&result.diagnostic){const {stage,reason,httpStatus}=result.diagnostic;throw Error('Audit stopped at '+stage.replaceAll('_',' ')+': '+reason.replaceAll('_',' ')+(httpStatus?' (HTTP '+httpStatus+')':'')+'.');}
    if(result.phase==='needs_investigation'||result.phase==='worker_finished_no_result'||result.phase==='worker_delayed')throw Error('Etsy audit failed or delayed. Inspect worker before retry.');
   }
   tell('Audit is still pending. Return later; do not start duplicate refreshes.');
