@@ -6,7 +6,7 @@ import {dashboardBody} from '../lib/product-web.mjs';
 import {cataloguePage} from '../lib/catalogue-page.mjs';
 import {shipping,processing,returns,carriers} from './fixtures/poster-template.mjs';
 
-function setup({wrongSeller=false,wrongProfile=false}={}){
+function setup({wrongSeller=false,wrongProfile=false,moreActive=0,truncateSecondPage=false}={}){
  const calls=[],shopId=456;
  const source=[
   {listing_id:101,shop_id:shopId,state:'active',type:'physical',title:'Fox',shipping_profile_id:wrongProfile?55:11,shop_section_id:13,skus:['SP-FOX']},
@@ -14,6 +14,7 @@ function setup({wrongSeller=false,wrongProfile=false}={}){
   {listing_id:103,shop_id:shopId,state:'active',type:'download',title:'Digital',shipping_profile_id:null,shop_section_id:14},
   {listing_id:104,shop_id:shopId,state:'inactive',type:'physical',title:'Spring',shipping_profile_id:11,shop_section_id:13}
  ];
+ for(let i=0;i<moreActive;i++)source.push({listing_id:200+i,shop_id:shopId,state:'active',type:'physical',title:'Print '+i,shipping_profile_id:11,shop_section_id:13});
  const uploads={async *list({prefix}){assert.equal(prefix,'products/');yield {blobs:[{key:'products/'+'a'.repeat(32)+'/record'}]};},async get(){return {productId:'a'.repeat(32),etsyListingId:101,supplierProductId:'shrimp-123',type:'physical'};}};
  const client={session:async()=>({shop_id:shopId,shop_name:wrongSeller?'NotSapiver':'SapiverPrints'}),api:async path=>{
   calls.push(path);
@@ -24,7 +25,7 @@ function setup({wrongSeller=false,wrongProfile=false}={}){
   if(path.includes('/policies/return?'))return {results:[{...returns,return_policy_id:33}]};
   if(path.endsWith('/production-partners'))return {results:[{production_partner_id:55,partner_name:'PrintShrimp',location:'Romford, England'}]};
   if(path.endsWith('/sections'))return {count:2,results:[{shop_section_id:13,title:'Nature'},{shop_section_id:14,title:'Digital Downloads'}]};
-  if(path.includes('/listings?')){const u=new URL('https://local.test'+path),state=u.searchParams.get('state');return {count:source.filter(x=>x.state===state).length,results:source.filter(x=>x.state===state)};}
+  if(path.includes('/listings?')){const u=new URL('https://local.test'+path),state=u.searchParams.get('state');const rows=source.filter(x=>x.state===state),offset=Number(u.searchParams.get('offset'));return {count:rows.length,results:truncateSecondPage&&state==='active'&&offset>0?[]:rows.slice(offset,offset+100)};}
   throw Error('Unrecognised seller read '+path);
  }};
  return {client,uploads,calls};
@@ -86,4 +87,15 @@ test('a failed refresh displays the previous verified catalogue but locks all Et
  const folder=folderCatalogue({audit:a,status:{phase:'pending'},section:'Nature',clock:()=>1001});
  assert.match(folder,/Fox/);
  assert.match(folder,/class="poster-toggle"[^>]*disabled/);
+});
+
+test('certifies the full active count including a second seller page',async()=>{
+ const fixture=setup({moreActive:102});
+ const result=await auditShopCatalogue({...fixture,clock:()=>1000});
+ assert.equal(result.activeCountVerified,105);
+ assert.equal(result.listings.filter(row=>row.state==='active').length,105);
+ assert.ok(fixture.calls.some(path=>path.includes('state=active&limit=100&offset=100')));
+});
+test('seller audit will not certify a short second active page',async()=>{
+ await assert.rejects(auditShopCatalogue({...setup({moreActive:102,truncateSecondPage:true})}),/active audit pagination is incomplete/);
 });
