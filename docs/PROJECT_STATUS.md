@@ -1,3 +1,7 @@
+## CURRENT PROJECT SNAPSHOT — 8 December 2026 10:35 GMT: Etsy audit repair LIVE
+- Jim explicitly approved the single production release. PR #152 passed GitHub workflow 48039082103 and was squash merged as 783f3a65a344d45e48e5e7ff32b3238361dd49ac. Netlify verified the exact source as its current production deploy, 6b17dbd57c3282e74561fba8, READY and published at 10:28:56 GMT.
+- The production Catalogue screen restored the saved 108 products and read-only state before starting the new audit. Live worker 48040595993 checked out the released commit and completed successfully. After the fresh audit, the owner screen showed “Etsy audit saved,” 108 products and 101 listed. The audit did not publish or edit any listings. The separately requested public Etsy and Pinterest handoff is not part of this deployment.
+
 ## CURRENT PROJECT SNAPSHOT — 8 December 2026: Etsy audit recovery STAGED
 - Production remains the 20-photo uploader release, Netlify READY deploy 6b17af266320d4de681f1f70, source 4fa5edab1db5dbd7ec8888833e0379e569def0e9. This audit fix is not yet released.
 - A failed refresh previously hid the last successful audit and falsely showed an empty catalogue. The staged patch retains the saved results read-only and reports the failing stage and HTTP status when available. Etsy changes still require a fresh successful audit.
@@ -2163,3 +2167,9 @@ No Etsy listing or PrintShrimp order was created. Production deploy settings lef
 - Pending: Production authorisation, live read-only audit, and any separate public Etsy/Pinterest sync. Failed live runs 48033227450 and 48033398088 used the old generic error; exact prior rejection not recorded.
 - Deploy / credit impact: One off-production branch/PR with [skip netlify]. No live listing, supplier order, migration, credential change or production deploy.
 - Next authorised action: Obtain approval for one Netlify release, then verify the live read-only uploader audit before downstream Etsy sync and Pinterest.
+
+
+### 2026-12-08 10:35 GMT — Released and verified the Etsy audit fix
+- Changed: Owner-approved squash merge and one Netlify production deploy from the previously checked PR #152. This checkpoint is docs only on the development branch and does not trigger another production release.
+- Verified: Restored the saved results after prior failure, then confirmed a fresh successful audit via the user's Refresh Etsy button on the production catalogue. No sign-in to Etsy itself, listing edits or supplier orders.
+- Next: Independently verify the public Etsy refresh and Pinterest receipts for the two newly active listings.
