@@ -29,6 +29,7 @@ const chosenMode=()=>form?.elements?.uploadMode?.value||'';
 function showSelectedMode(){
  const selected=chosenMode(),fields=document.getElementById('bulk-upload-fields');
  if(fields)fields.hidden=!modeChoices.includes(selected);
+ const phonicsFields=document.getElementById('bulk-phonics-fields');if(phonicsFields)phonicsFields.hidden=selected!=='phonics-book';
  const bookFields=document.getElementById('bulk-book-fields');if(bookFields)bookFields.hidden=selected!=='activity-book';
  const siblingFields=document.getElementById('bulk-sibling-fields');if(siblingFields)siblingFields.hidden=selected!=='sibling-trio';
  const wallpaperFields=document.getElementById('bulk-wallpaper-fields');if(wallpaperFields)wallpaperFields.hidden=selected!=='wallpaper';
