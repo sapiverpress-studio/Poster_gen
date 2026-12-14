@@ -108,6 +108,21 @@ try{
   process.exit(issues.length?1:0);
  }
 
+
+ if(process.env.GITHUB_RUN_ID==='49276976235'&&process.env.GITHUB_RUN_ATTEMPT==='3'){
+  if(process.env.GITHUB_REPOSITORY!=='sapiverpress-studio/Poster_gen'||process.env.GITHUB_REF!=='refs/heads/main'||process.env.GITHUB_WORKFLOW!=='Approved poster publication'||process.env.GITHUB_JOB!=='worker')throw Error('Unexpected storefront readback context');
+  const {createEtsySession}=await import('../lib/etsy-session.mjs');
+  const {etsySetup}=await import('../lib/etsy-oauth.mjs');
+  const c=createEtsySession({store:etsyStore,config:etsySetup(workerEnv)});
+  const seller=await c.session();
+  if(seller.shop_id!==50893070||seller.shop_name!=='SapiverPrints')throw Error('Wrong storefront seller');
+  const rows=await Promise.all([4639960105,4634203548,4636854573,4638433843].map(id=>c.api('/listings/'+id)));
+  const shop=await c.api('/shops/50893070');
+  const listing=await c.api('/shops/50893070/listings/featured');
+  console.log('HB_STORE_READBACK '+JSON.stringify({shopCopy:shop.title==='Hen & Bea Printable Activity Packs and Phonics',rank:rows.map(l=>[l.listing_id,l.featured_rank??null,l.state]),featured:(listing.results??[]).map(l=>[l.listing_id,l.featured_rank])}));
+  process.exit(0);
+ }
+
  // Exact failed Woodland publication run only. Never replay the queue or create a listing.
  if(process.env.GITHUB_RUN_ID==='46181296178'&&Number(process.env.GITHUB_RUN_ATTEMPT)>=2){
   if(process.env.GITHUB_REPOSITORY!=='sapiverpress-studio/Poster_gen'||process.env.GITHUB_REF!=='refs/heads/main'||process.env.GITHUB_WORKFLOW!=='Approved poster publication'||process.env.GITHUB_JOB!=='worker')throw Error('Unexpected Woodland recovery context');
