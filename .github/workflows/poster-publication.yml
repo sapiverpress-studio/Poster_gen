@@ -26,6 +26,7 @@ on:
           - altdigital
           - altedu
           - companion_pilot
+          - hen_bea_pack_updates
       companion_nonce:
         description: 'One-time encrypted companion handoff nonce'
         type: string
@@ -325,3 +326,29 @@ jobs:
           path: companion.enc
           retention-days: 1
           if-no-files-found: error
+
+  hen_bea_pack_updates:
+    if: github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && inputs.seo_mode == 'hen_bea_pack_updates'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/canva-oauth-callback
+          path: site
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: ops
+          sparse-checkout: seo-ops/repair-hen-bea-buyers.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Replace only verified buyer attachments on approved existing Hen & Bea listings
+        env:
+          ETSY_PRINTS_KEYSTRING: ${{ secrets.ETSY_PRINTS_KEYSTRING }}
+          ETSY_PRINTS_SHARED_SECRET: ${{ secrets.ETSY_PRINTS_SHARED_SECRET }}
+        run: node ops/seo-ops/repair-hen-bea-buyers.mjs
