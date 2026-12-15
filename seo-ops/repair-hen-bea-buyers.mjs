@@ -12,7 +12,8 @@ assert.equal(process.env.GITHUB_REPOSITORY,'sapiverpress-studio/Poster_gen');
 assert.equal(process.env.GITHUB_REF,'refs/heads/main');
 assert.equal(process.env.GITHUB_WORKFLOW,'Approved poster publication');
 assert.equal(process.env.GITHUB_EVENT_NAME,'workflow_dispatch');
-if(Date.now()>Date.parse('2026-12-15T23:59:00Z')){console.log('HEN_BEA_PACK_REPAIR_EXPIRED');process.exit(0);}
+const releaseDeadline=Date.parse('2026-12-17T12:00:00Z');
+if(Date.now()>=releaseDeadline)throw new Error('HEN_BEA_PACK_REPAIR_EXPIRED: The approved Hen & Bea batch expired. No listing files were changed.');
 const ep=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
 assert.ok(ep.protocol==='https:'&&(ep.hostname==='run-actions.githubusercontent.com'||ep.hostname.endsWith('.actions.githubusercontent.com')));
 ep.searchParams.set('audience',origin+'/poster/github-worker');
@@ -28,7 +29,7 @@ async function rpc(body){
 }
 const files=createRemoteStore('sapiver-poster-uploads',rpc);
 const info=await files.get(opts,{type:'json'});
-assert.ok(info?.release==='hen-bea-qa-release-v1'&&Array.isArray(info.files)&&info.files.length>0&&info.files.length<=32);
+assert.ok(info?.release==='hen-bea-qa-release-v1'&&Array.isArray(info.files)&&info.files.length===19);
 const sorted=new Map();
 for(const m of info.files){
  assert.ok(approved.has(m.listing)&&m.canAppend===true&&m.expectFiles>=1&&m.expectFiles<=4&&m.rank>=1&&m.rank<=m.expectFiles);
@@ -39,6 +40,7 @@ for(const m of info.files){
  if(!sorted.has(m.listing))sorted.set(m.listing,[]);
  const batch=sorted.get(m.listing);assert.ok(!batch.some(x=>x.rank===m.rank||x.newName===m.newName));batch.push(m);
 }
+assert.equal(sorted.size,11,'Unexpected number of approved listings; no Etsy changes made');
 const boot=await rpc({op:'bootstrap'});
 assert.ok(boot.secret&&boot.origin===origin&&boot.publicationEnabled===true);
 const env=n=>n==='CANVA_CLIENT_SECRET'?boot.secret:n==='CANVA_SITE_ORIGIN'?origin:n==='CANVA_SETUP_PASSWORD'?'worker-unused-password':process.env[n];
