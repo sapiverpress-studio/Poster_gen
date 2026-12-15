@@ -9,7 +9,7 @@ const origin='https://sapiver-poster-gen-auth.netlify.app';
 const listingId=4636854573, expectedShop=50893070, oldId=1544013663577;
 const oldName='01_First_Sounds_Updated_A4.pdf', newName='01_First_Sounds_Illustrated_A4.pdf';
 const sha='8aac1f43bbf1048702de8469f76ff9b353242a0e3fa8593a4486466b9a50eb2c', size=16879367;
-const baseKey='uploads/8aac1f43bbf1048702de8469f76ff9b35/';
+const baseKey='uploads/8aac1f43bbf1048702de8469f76ff9b3/';
 const receiptKey=baseKey+'state';
 const deadline=Date.parse('2026-12-15T18:10:00Z');
 assert.equal(process.env.GITHUB_REPOSITORY,'sapiverpress-studio/Poster_gen');
