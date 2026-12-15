@@ -53,23 +53,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - uses: actions/checkout@v4
-        with:
-          ref: feature/canva-oauth-callback
-          path: site
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-          path: ops
-          sparse-checkout: seo-ops/first-sounds-corrected-download.mjs
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Apply First Sounds' single approved buyer-file correction
-        env:
-          ETSY_PRINTS_KEYSTRING: ${{ secrets.ETSY_PRINTS_KEYSTRING }}
-          ETSY_PRINTS_SHARED_SECRET: ${{ secrets.ETSY_PRINTS_SHARED_SECRET }}
-        run: node ops/seo-ops/first-sounds-corrected-download.mjs
       - name: Collect private approved tasks using signed GitHub identity
         env:
           POSTER_SITE_ORIGIN: ${{ format('https://{0}', 'sapiver-poster-gen-auth.netlify.app') }}
