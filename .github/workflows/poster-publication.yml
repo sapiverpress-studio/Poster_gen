@@ -26,7 +26,6 @@ on:
           - altdigital
           - altedu
           - companion_pilot
-          - first_sounds_artwork
       companion_nonce:
         description: 'One-time encrypted companion handoff nonce'
         type: string
@@ -326,29 +325,3 @@ jobs:
           path: companion.enc
           retention-days: 1
           if-no-files-found: error
-
-  first_sounds_artwork:
-    if: github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && inputs.seo_mode == 'first_sounds_artwork'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: feature/canva-oauth-callback
-          path: site
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-          path: ops
-          sparse-checkout: seo-ops/first-sounds-illustrated-download.mjs
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - name: Replace and verify only the existing First Sounds buyer PDF
-        env:
-          ETSY_PRINTS_KEYSTRING: ${{ secrets.ETSY_PRINTS_KEYSTRING }}
-          ETSY_PRINTS_SHARED_SECRET: ${{ secrets.ETSY_PRINTS_SHARED_SECRET }}
-        run: node ops/seo-ops/first-sounds-illustrated-download.mjs
