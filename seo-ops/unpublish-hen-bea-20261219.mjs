@@ -99,11 +99,23 @@ const sameSaleFields=(a,b)=>{
  }
 };
 const status=e=>Number.isInteger(e?.etsyStatus)?'etsy-http-'+e.etsyStatus:'verification-failed';
-async function currentActive(client){
+const rejectedRead=e=>[400,404,422].includes(e?.etsyStatus);
+const label=(phase,e)=>console.log('ETSY_PACK_CHECK '+phase+' '+status(e));
+const inventoryRoutes=[
+ {name:'seller-active-25',path:own,state:'active',limit:25},
+ {name:'public-active-25',path:publicActive,limit:25},
+ {name:'public-active-100',path:publicActive,limit:100}
+];
+const inventoryQuery=(route,offset)=>route.path+'?'+new URLSearchParams({
+ ...(route.state?{state:route.state}:{}),limit:String(route.limit),offset:String(offset)
+});
+async function snapshot(client,route){
  const rows=new Map();
  let count;
- for(let offset=0;offset<=4000;offset+=100){
-  const page=await client.api(publicActive+'?limit=100&offset='+offset);
+ for(let offset=0;offset<=4000;offset+=route.limit){
+  let page;
+  try {page=await client.api(inventoryQuery(route,offset));}
+  catch(e){label('catalogue-'+route.name+'-offset-'+offset,e);throw e;}
   assert.ok(Array.isArray(page.results)&&Number.isSafeInteger(page.count)&&page.count>=0&&page.count<=4000);
   if(offset===0)count=page.count;
   assert.equal(page.count,count,'Inventory changed while checking');
@@ -112,12 +124,32 @@ async function currentActive(client){
    rows.set(row.listing_id,row);
   }
   if(rows.size===count)return rows;
-  assert.ok(page.results.length===100&&rows.size<count);
+  assert.ok(page.results.length===route.limit&&rows.size<count);
  }
  throw Error('inventory-incomplete');
 }
+async function currentActive(client){
+ for(const route of inventoryRoutes){
+  try{return {rows:await snapshot(client,route),route};}
+  catch(e){if(!rejectedRead(e)||route===inventoryRoutes.at(-1))throw e;}
+ }
+}
+async function readListing(client,id,phase){
+ try{return await client.api('/listings/'+id);}
+ catch(e){
+  label(phase+'-individual-'+id,e);
+  if(!rejectedRead(e))throw e;
+  try{
+   const data=await client.api('/listings/batch?listing_ids='+id);
+   assert.ok(data.results?.length===1);
+   checkTarget(data.results[0],id);
+   return data.results[0];
+  }catch(f){label(phase+'-batch-'+id,f);throw f;}
+ }
+}
 async function run(client, log=console.log){
- const before=await currentActive(client);
+ const {rows:before,route}=await currentActive(client);
+ log('ETSY_PACK_CATALOGUE_ROUTE '+route.name);
  const unknown=[...before.values()].filter(x=>!approved.has(x.listing_id)&&looksLikePack(normalize(x.title))&&!protectedArt(normalize(x.title)));
  if(unknown.length){
   for(const x of unknown)log('ETSY_OTHER_PACK_NEEDS_REVIEW '+x.listing_id);
@@ -126,7 +158,7 @@ async function run(client, log=console.log){
  let pre=[];
  for(const id of approved.keys()){
   const row=before.get(id);
-  if(row){checkTarget(row,id);const detail=await client.api('/listings/'+id);
+  if(row){checkTarget(row,id);const detail=await readListing(client,id,'preflight');
    checkTarget(detail,id);assert.equal(detail.state,'active');pre.push(detail);
   }else log('ETSY_PACK_NOT_ACTIVE_AT_START '+id);
  }
@@ -137,19 +169,19 @@ async function run(client, log=console.log){
  for(const detail of pre){
   const id=detail.listing_id;
   try {
-   const exact=await client.api('/listings/'+id);
+   const exact=await readListing(client,id,'before-change');
    checkTarget(exact,id);
    if(exact.state==='active'){
     const changed=await client.api(own+'/'+id,{method:'PATCH',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'state=inactive'});
     if(changed){checkTarget(changed,id);assert.ok(inactive.has(changed.state));sameSaleFields(detail,changed);}
    }else assert.ok(absent.has(exact.state));
-   const verified=await client.api('/listings/'+id);
+   const verified=await readListing(client,id,'after-change');
    checkTarget(verified,id); assert.ok(absent.has(verified.state)); sameSaleFields(detail,verified);
    completed.push(id);
    log('ETSY_PACK_INACTIVE_VERIFIED '+id+' '+verified.state);
   } catch(e) {problem={id,reason:status(e)};log('ETSY_PACK_STOPPED '+JSON.stringify(problem)); break;}
  }
- const after=await currentActive(client);
+ const after=await snapshot(client,route);
  const remaining=[...after.keys()].filter(id=>approved.has(id));
  const untouched=[...before.values()].filter(x=>!approved.has(x.listing_id));
  let missingUntouched=0;
@@ -204,7 +236,11 @@ async function main(){
   }else {
    assert.equal(method,'GET');
    const id=Number(path.split('/').pop());
-   assert.ok((path===publicActive&&/^\?limit=100&offset=[0-9]+$/.test(u.search))||(path==='/listings/'+id&&approved.has(id)&&!u.search));
+   const offset=Number(u.searchParams.get('offset'));
+   const allowedInventory=Number.isInteger(offset)&&offset>=0&&offset<=4000&&inventoryRoutes.some(route=>offset%route.limit===0&&path+u.search===inventoryQuery(route,offset));
+   const exactBatchId=Number(u.searchParams.get('listing_ids'));
+   const allowedBatch=path==='/listings/batch'&&approved.has(exactBatchId)&&u.search==='?listing_ids='+exactBatchId;
+   assert.ok(allowedInventory||allowedBatch||(path==='/listings/'+id&&approved.has(id)&&!u.search));
   }
   return fetch(u,options);
  }});
