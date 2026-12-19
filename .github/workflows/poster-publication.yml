@@ -394,7 +394,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 812297451439a1daa7b9263c57dbe45fc29a46f6
+          ref: 0a172a6783d36c44b6a69b6fd744830af32ccd20
           path: ops
           sparse-checkout: seo-ops/unpublish-hen-bea-20261219.mjs
           sparse-checkout-cone-mode: false
