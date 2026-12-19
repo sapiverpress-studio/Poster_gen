@@ -1,8 +1,6 @@
 name: Approved poster publication
 run-name: ${{ inputs.seo_mode == 'companion_pilot' && format('Companion pilot {0}', inputs.companion_nonce) || 'Approved poster publication' }}
 on:
-  schedule:
-    - cron: '24 9 19 12 *'
   workflow_dispatch:
     inputs:
       seo_mode:
