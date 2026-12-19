@@ -28,6 +28,7 @@ on:
           - companion_pilot
           - hen_bea_pack_updates
           - hen_bea_attachments_readonly
+          - hen_bea_unpublish_18
       companion_nonce:
         description: 'One-time encrypted companion handoff nonce'
         type: string
@@ -380,3 +381,29 @@ jobs:
           ETSY_PRINTS_KEYSTRING: ${{ secrets.ETSY_PRINTS_KEYSTRING }}
           ETSY_PRINTS_SHARED_SECRET: ${{ secrets.ETSY_PRINTS_SHARED_SECRET }}
         run: node ops/seo-ops/preflight-hen-bea-attachments-20261219.mjs
+
+  hen_bea_unpublish_18:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && github.actor == 'sapiverpress-studio' && inputs.seo_mode == 'hen_bea_unpublish_18'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/canva-oauth-callback
+          path: site
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 812297451439a1daa7b9263c57dbe45fc29a46f6
+          path: ops
+          sparse-checkout: seo-ops/unpublish-hen-bea-20261219.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Deactivate verified Hen and Bea packs only and verify preserved inventory
+        env:
+          ETSY_PRINTS_KEYSTRING: ${{ secrets.ETSY_PRINTS_KEYSTRING }}
+          ETSY_PRINTS_SHARED_SECRET: ${{ secrets.ETSY_PRINTS_SHARED_SECRET }}
+        run: node ops/seo-ops/unpublish-hen-bea-20261219.mjs
