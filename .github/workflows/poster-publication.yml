@@ -1,6 +1,8 @@
 name: Approved poster publication
 run-name: ${{ inputs.seo_mode == 'companion_pilot' && format('Companion pilot {0}', inputs.companion_nonce) || 'Approved poster publication' }}
 on:
+  schedule:
+    - cron: '24 9 19 12 *'
   workflow_dispatch:
     inputs:
       seo_mode:
@@ -27,6 +29,7 @@ on:
           - altedu
           - companion_pilot
           - hen_bea_pack_updates
+          - hen_bea_attachments_readonly
       companion_nonce:
         description: 'One-time encrypted companion handoff nonce'
         type: string
@@ -43,7 +46,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   worker:
-    if: github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && (inputs.seo_mode == 'none' || inputs.seo_mode == '')
+    if: github.event_name == 'workflow_dispatch' && (github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && (inputs.seo_mode == 'none' || inputs.seo_mode == ''))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -66,7 +69,7 @@ jobs:
         run: node scripts/github-publication.mjs
 
   seo_audit:
-    if: github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && inputs.seo_mode == 'audit'
+    if: github.event_name == 'workflow_dispatch' && (github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && inputs.seo_mode == 'audit')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -91,7 +94,7 @@ jobs:
         run: node ops/seo-ops/etsy-seo-readonly.mjs
 
   seo_apply:
-    if: github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && (inputs.seo_mode == 'pilot' || inputs.seo_mode == 'apply')
+    if: github.event_name == 'workflow_dispatch' && (github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && (inputs.seo_mode == 'pilot' || inputs.seo_mode == 'apply'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -117,7 +120,7 @@ jobs:
         run: node ops/seo-ops/etsy-seo-apply.mjs
 
   alt_capability_probe:
-    if: github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && (inputs.seo_mode == 'altprobe' || inputs.seo_mode == 'altinspect')
+    if: github.event_name == 'workflow_dispatch' && (github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && (inputs.seo_mode == 'altprobe' || inputs.seo_mode == 'altinspect'))
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -143,7 +146,7 @@ jobs:
         run: node ops/seo-ops/etsy-alt-capability-probe.mjs
 
   alt_single_write:
-    if: github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && inputs.seo_mode == 'altwrite'
+    if: github.event_name == 'workflow_dispatch' && (github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && inputs.seo_mode == 'altwrite')
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -169,7 +172,7 @@ jobs:
         run: node ops/seo-ops/etsy-alt-single-apply.mjs
 
   alt_four_images:
-    if: github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && (inputs.seo_mode == 'altfourpilot' || inputs.seo_mode == 'altfour')
+    if: github.event_name == 'workflow_dispatch' && (github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && (inputs.seo_mode == 'altfourpilot' || inputs.seo_mode == 'altfour'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -195,7 +198,7 @@ jobs:
         run: node ops/seo-ops/etsy-alt-four-image-batch.mjs
 
   alt_five_images:
-    if: github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && (inputs.seo_mode == 'altfivepilot' || inputs.seo_mode == 'altfive')
+    if: github.event_name == 'workflow_dispatch' && (github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && (inputs.seo_mode == 'altfivepilot' || inputs.seo_mode == 'altfive'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -221,7 +224,7 @@ jobs:
         run: node ops/seo-ops/etsy-alt-five-image-batch.mjs
 
   alt_trio_five:
-    if: github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && (inputs.seo_mode == 'alttriopilot' || inputs.seo_mode == 'alttrio')
+    if: github.event_name == 'workflow_dispatch' && (github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && (inputs.seo_mode == 'alttriopilot' || inputs.seo_mode == 'alttrio'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -247,7 +250,7 @@ jobs:
         run: node ops/seo-ops/etsy-alt-five-trio-batch.mjs
 
   alt_digital_previews:
-    if: github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && (inputs.seo_mode == 'altdigitalpilot' || inputs.seo_mode == 'altdigital')
+    if: github.event_name == 'workflow_dispatch' && (github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && (inputs.seo_mode == 'altdigitalpilot' || inputs.seo_mode == 'altdigital'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -273,7 +276,7 @@ jobs:
         run: node ops/seo-ops/etsy-alt-digital-batch.mjs
 
   alt_educational:
-    if: github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && inputs.seo_mode == 'altedu'
+    if: github.event_name == 'workflow_dispatch' && (github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && inputs.seo_mode == 'altedu')
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -299,7 +302,7 @@ jobs:
         run: node ops/seo-ops/etsy-alt-educational.mjs
 
   companion_pilot_export:
-    if: github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && github.actor == 'sapiverpress-studio' && inputs.seo_mode == 'companion_pilot'
+    if: github.event_name == 'workflow_dispatch' && (github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && github.actor == 'sapiverpress-studio' && inputs.seo_mode == 'companion_pilot')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -328,7 +331,7 @@ jobs:
           if-no-files-found: error
 
   hen_bea_pack_updates:
-    if: github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && inputs.seo_mode == 'hen_bea_pack_updates'
+    if: github.event_name == 'workflow_dispatch' && (github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && inputs.seo_mode == 'hen_bea_pack_updates')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -352,3 +355,30 @@ jobs:
           ETSY_PRINTS_KEYSTRING: ${{ secrets.ETSY_PRINTS_KEYSTRING }}
           ETSY_PRINTS_SHARED_SECRET: ${{ secrets.ETSY_PRINTS_SHARED_SECRET }}
         run: node ops/seo-ops/repair-hen-bea-buyers.mjs
+
+  hen_bea_attachments_readonly:
+    if: github.repository == 'sapiverpress-studio/Poster_gen' && github.ref == 'refs/heads/main' && github.actor == 'sapiverpress-studio' && ((github.event_name == 'workflow_dispatch' && inputs.seo_mode == 'hen_bea_attachments_readonly') || (github.event_name == 'schedule' && github.event.schedule == '24 9 19 12 *'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/canva-oauth-callback
+          path: site
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: ops
+          sparse-checkout: seo-ops/preflight-hen-bea-attachments-20261219.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Read and verify the seven existing live digital listings
+        env:
+          ETSY_ATTACHMENT_PREFLIGHT: v1
+          ETSY_PRINTS_KEYSTRING: ${{ secrets.ETSY_PRINTS_KEYSTRING }}
+          ETSY_PRINTS_SHARED_SECRET: ${{ secrets.ETSY_PRINTS_SHARED_SECRET }}
+        run: node ops/seo-ops/preflight-hen-bea-attachments-20261219.mjs
